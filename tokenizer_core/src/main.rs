@@ -52,6 +52,8 @@ fn main(){
     }else{
         println!("FOUND EXISTING train.bin AND val.bin. SKIPPING DATASET ENCODING.\n");
     }
+    let sample_ids=tokenizer.encode("[title] hello world");
+    println!("DECODE CHECK: {}",tokenizer.decode(&sample_ids).unwrap());    
 }
 
 fn read_files()->String{
@@ -460,3 +462,9 @@ fn write_tokens(file_name: &str, ids: &[u16]){
         .expect("FAILED TO FLUSH DATA TO SSD.");
     println!("\nSUCCESS: 2 BYTE TOKEN IDS ARE WRITTEN IN THE BINARY FILE COMPLETELY.\n");
 }
+
+
+
+
+#[cfg(test)]
+mod tests;
