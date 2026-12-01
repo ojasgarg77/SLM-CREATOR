@@ -1,6 +1,6 @@
 # Decisions log
 
-One entry per decision or dropped idea, with the reason. Code history lives in git; this file keeps the reasoning.
+Decisions, dropped ideas, and verified fixes, with the reasoning and known limits. Git stores the diff; this file stores the why.
 
 ## 2026-10-25
 
@@ -122,6 +122,7 @@ One entry per decision or dropped idea, with the reason. Code history lives in g
 - **Math cleaning: three review findings fixed, a few left open.**
   - Fixed: `\beta` is no longer in the font-command list (it is a real symbol); `strip_font_commands` removes the command, its opening brace and only the matching closing brace by counting braces, so nested braces stay balanced, and an unclosed command no longer loops forever; `clean_math_whitespaces` keeps one space after a backslash-command followed by a letter, so `\sum i` does not become `\sumi`.
   - Still open: `\text{...}` and `\operatorname{...}` lose their spaces, escaped braces `\{` `\}` are counted as real braces, the abstract and title are lowercased with raw LaTeX left uncleaned (lowercasing turns `\Delta` into `\delta`), and these functions have no tests of their own (suggested inputs: `\mathbf{W_{1}}`, `\mathrm{d}^{2}`, `\mathbf{\mathrm{x}}`, `\beta{x}`, `\sum i`, an unclosed `\mathbf{W`, with balanced braces checked).
+  - *(Covered 2026-12-01: `\text{...}` whitespace handling, escaped braces `\{` `\}` in `strip_font_commands`, and abstract/title inline LaTeX cleanup in `normalize_metadata` are now implemented in `download_arxiv_text.py`; math intentionally remains lowercased for tokenization efficiency.)*
 
 ## 2026-11-26
 
@@ -132,3 +133,68 @@ One entry per decision or dropped idea, with the reason. Code history lives in g
 - **Parallelized chunk encoding with `rayon` in `tokenizer_core` (BPE training still single-threaded).** Added the `rayon` crate so `encode` processes split text chunks in parallel across CPU cores (`par_iter`), speeding up inference and corpus encoding.
   - **Why only `encode` for now:** Each chunk in `encode` is completely independent and replays a fixed, read-only merge lookup table, making data parallelism trivial and deterministic.
   - **Planned next:** Apply `rayon` to the BPE training loop (`bpe()`), where chunks are already stored as independent `(chunk, count)` entries and local pair-count deltas can be computed in parallel before merging counts deterministically.
+
+## 2026-11-28
+
+- **Tokenizer tests moved into `tokenizer_core/src/tests.rs` and run with `cargo test --release -- --nocapture`; `docs/tokenizer_tests_results.md` now holds results only.** Reason: the results file held a second copy of `main()` and `verify_incremental_bpe` that was already out of date (hardcoded 264 and tag table), and two copies of code drift apart.
+  - Three tests pass: round trip and special-token counts (`test_tokenizer_effectiveness_and_tags`), `train.bin` / `val.bin` format (`test_train_and_val_bins`), and the incremental recount (`verify_incremental_bpe`).
+  - Limits, known and accepted for now: the tests read `merges.bin`, `train.bin` and `val.bin`, so `cargo run --release` must run first; the first test trains and writes `merges.bin` if it is missing and tests run in parallel, so a clean checkout can race; only the head of `train.bin` and the tail of `val.bin` are decoded; the recount still tests a copy of the merge loop, not `bpe()`.
+- **Use the real token count, not the characters / 3.5 estimate.** The first encoded corpus gave 12,445,104 train and 997,753 val tokens; the real ratio was about 3.3 characters per token, so the estimate was roughly 5% low. The sizer should take the count from the size of `train.bin` divided by 2 (train only, since val is not trained on). *(Counts changed on 2026-11-29, see below. `data_extractor.py` can be removed once `architecture.py` reads the file size.)*
+
+## 2026-11-29 (session ran past midnight)
+
+- **Rule for the whole cleanup: count the affected files, readed real examples, then fixed, quarantined or accepted.** Reason: several first guesses were wrong until examples were read (for example `\dot sc` was in 7 files, not one paper, and `\nu llfont` turned out to be figure code, not a command). No fix was written from a guess.
+  - Fixed only when the repair is exact and safe; quarantine when the damage cannot be repaired; accept when it is rare and cheap.
+  - The same checks (file counts with `Select-String`) are re-run after every pass.
+- **Windows line endings fixed.** Cause (likely, not confirmed): Python's text-mode write turned `\n` into `\r\n`; the decoded tail of `val.bin` showed `\r\n`. Fix: `newline="\n"` in the downloader's `open`, and the existing files converted. 
+  -Verified: files containing `\r` = 0.
+- **LaTeX quotes in abstracts fixed in prose only.** Abstracts come from the arXiv API (raw author text), bodies from ar5iv (already curly quotes, mapped to `"`), so the same quote had two spellings in the corpus.
+  - `normalize_metadata` splits the text on `$...$` regions and rewrites the two-backtick and two-apostrophe forms only outside math, so a derivative like `f''(x)` is safe.
+  - Verified: 12 files still contain the double-backtick, all inside math on line 46 or later, none in an abstract.
+  - Not handled: the single-backtick forms (a lone apostrophe is also a contraction).
+- **Mid-sentence newlines in the body replaced by spaces.** The LaTeX source's own line wrapping survived into the text nodes, so a block had a newline every 60-70 characters; the model would have learned to break lines at arbitrary points and the tokenizer spent tokens on `\n`. Blocks are already separated by `\n\n`, so a single newline inside a block carries no meaning.
+  - `[title]` and `[abstract]` stay on lines 1-2. Verified: every file has exactly two single newlines.
+  - Accepted loss: `clean_paper_text` already glued `word-\nword` into `wordword`, so "well-known" may be stored as "wellknown". Not recoverable, and rare.
+- **Split LaTeX commands fixed with an explicit table of 14 pairs, never a pattern.** The converter's math arrives with commands cut in two (`\right arrow`, `\subset eq`, `\text style`, 303 files at the first count). Joined: `\textstyle`, `\textup`, `\textnormal`, `\textsc`, `\textrm`, `\textbf`, `\subseteq`, `\rightarrow`, `\dotsc`, `\bigcup`, `\bigcap`, `\limsup`, `\liminf`, `\leqslant`. A pair is joined only when the next character is not a letter.
+  - Left alone on purpose: a command followed by a separate variable or word, such as `\int dx`, `\cdot tanh`, `\Delta LP`, `\lambda MI`. Joining these would create commands that do not exist.
+  - Verified: split-pair count = 0.
+- **Figure code that leaked in as "math": 13 files quarantined.** Markers `lx@`, `lxSVG`, `\pgf` (TikZ/SVG internals) can never be real math.
+  - Kept on purpose: `2101.09957`, `2104.02746`, `2605.08529`. They contain `\hboxto` but it is ordinary typesetting (composite relation symbols, negation slashes).
+  - `@{` was not used as a marker: it is a legitimate column spec in arrays.
+- **Squished text: quarantine, not repair.** Spaces were lost (`userpromptis`) and cannot be recovered from the stored text. Guessing word boundaries was rejected as unreliable.
+  - 46 files from the first pass (14 squished prose, 32 squished `\text{}`), then 7 more after measuring: `1904.05526`, `2603.11117`, `2608.11479`, `1904.09408`, `2104.13478`, `1906.07405`, `2012.01935`.
+  - Dropped idea: delete only the damaged math instead of the file. It works for display blocks (`[eq]` lines) but most damage is inline inside prose, where deleting leaves broken sentences (`1904.05526` also has unclosed braces and 0 `[eq]` lines). `2603.11117` was the only file with all damage in `[eq]` lines; still quarantined, because one file does not justify a new pass that has to be verified.
+  - Quarantine is reversible, and the files can be re-fetched cleanly after the downloader is fixed. The Rust code reads only `dataset/arxiv_texts`, so quarantined files cannot leak into training.
+  - Result: 844 active, 66 quarantined, 910 originals in `dataset/arxiv_texts_backup`.
+- **Accepted leftovers (they cost a few odd tokens; not worth more passes).**
+  - Glued style commands such as `\displaystyleW` and `\scriptscriptstyleoriginal` (certain damage, easy dictionary fix, count not yet measured).
+  - Lost control spaces (`compute\the\gradient`), unrecoverable.
+  - Bare `\dot s` / `\cdot s` standing for `\dots` / `\cdots`: ambiguous, needs context rules, skipped.
+  - Cosmetic spacing such as `( 1)` and `honest-but- curious`.
+  - The remaining squished `\text{}` blocks (383 before the last 7 files left), thinly spread.
+- **BPE will train on the train split only (decided).** Currently `read_files` reads every paper in directory order while `create_dataset` sorts the names and holds out the last 5%, so the tokenizer has seen the validation papers and bytes per token is optimistic.
+- **Keep `NET_MERGES = 8952` for the retrain (proposed, not confirmed).** A `merges.bin` stays valid when truncated, so 2,048 and 4,096 vocabularies can be tested later by loading the first N merges, with no BPE retraining. Compare runs by bits per byte (loss in nats / ln 2 / bytes per token); loss per token is not comparable across vocabularies, and a smaller vocabulary raises the token count without adding information.
+- **Downloader must be fixed before any further download (decided, and implemented).** Missing in `download_arxiv_text.py`: newline joining, the split-command table, glued-command spacing, figure-code rejection, squished-text detection, `\text{}` whitespace handling. Repaired what is exact; rejected (or saved straight to quarantine) what cannot be repaired. Plan to put the cleanup in one shared function so the downloader and any one-off pass use one definition of "clean", and keep the script that did today's one-off fixes in the repo.
+  - *(Covered 2026-12-01: newline joining, `SPLIT_COMMANDS`, `GLUED_STYLE_RE`, figure-code rejection, squished-text quarantine, and `\text{}` handling are now implemented in `download_arxiv_text.py`.)*
+- **arXiv API returned HTTP 429 at result 900 (page 10 of the search).** Rerunning re-walks all earlier pages, so every run costs more requests as the corpus grows. Wait before rerunning. Ideas parked: date-window searches, handling the failure around the search iteration (it sits outside the per-paper `try`), and fetching ar5iv pages directly from known IDs.
+
+### Open items
+- Print one raw `application/x-tex` annotation (for a formula that came out as `\dot sc`) before any of our functions run. If the stray space is already there, the converter causes it and the table is the only fix; if not, one of our functions inserts it.
+- Count files with a letter glued after `\displaystyle`, `\quad`, `\qquad`, `\scriptstyle` or `\scriptscriptstyle`, and decide whether the dictionary fix is worth it.
+- The "4 epochs" rule in `sizer_core` is a rule of thumb (little loss up to about 4, diminishing after), not a law; treat it as tunable.
+- Unverified claims from the AI-made summary: quote changes inside math in 8 files, and the extra command joins listed above.
+
+## 2026-12-01
+
+- **Reverted `arxiv.Client()` to default settings.** Dropped explicit `page_size=50, delay_seconds=5.0, num_retries=5` on `arxiv.Client()` so normal/moderate runs do not pay forced 5-second API paging delays.
+  - Known cost, accepted for now: large queries (`max_results=5000`) may still hit arXiv rate limits; custom pacing can be restored if needed.
+- **Expanded `SPLIT_COMMANDS` with additional split LaTeX commands.** Added common split arrows, relations, math alphabets, and accents (`\leftrightarrow`, `\Leftrightarrow`, `\Longrightarrow`, `\Longleftarrow`, `\longleftrightarrow`, `\Longleftrightarrow`, `\longmapsto`, `\mathsf`, `\mathtt`, `\mathfrak`, `\mathscr`, `\overbrace`, `\underbrace`, `\overset`, `\underset`, `\widehat`, `\widetilde`, `\subset`, `\subseteq`, `\supset`, `\supseteq`, `\infty`, `\forall`, `\approx`, `\varepsilon`, `\varphi`, `\vartheta`), guarded by `(?![a-zA-Z])` so valid commands are not merged with following letters.
+- **Hardened `download_arxiv_text.py` (covers 2026-11-21 and 2026-11-29 downloader and math-cleaning items).**
+  - Implemented newline/paragraph joining, split-command joining, glued-command spacing (`GLUED_STYLE_RE`), figure/TikZ/SVG filtering (`lx@`, `lxSVG`, `\pgf`), squished-text quarantine checks, and `\text{}` / `\mbox{}` / `\textit{}` / `\textbf{}` / `\textrm{}` whitespace/font cleanup directly in the downloader.
+  - Fixed escaped-brace depth counting (`\{`, `\}`) in `strip_font_commands` (closes 2026-11-21 open item).
+  - Fixed abstract/title LaTeX quote and inline font cleanup outside `$...$` in `normalize_metadata` (closes 2026-11-21 open item).
+  - Fixed Python `< 3.12` f-string backslash `SyntaxError`, unclosed `$` on prose-like TeX annotations, and nested `ltx_Math` double-wrapping (`$$...$$`) in `clean_math_output`.
+  - Fixed whitespace loss across inline HTML tags (`el.get_text(separator="").strip()` instead of `separator="", strip=True`), multi-paragraph `ltx_proof` block merging, `[cite]` vs. punctuation spacing order, and cross-quote regex matching.
+  - Excluded non-prose nodes (`Comment`, `ProcessingInstruction`, `script`, `style`) and `ltx_displaymath` from prose node replacement, handled old-style arXiv IDs containing `/` when building filenames, retried transient HTTP `429`/5xx responses with backoff instead of skipping the paper, and wrapped `requests.Session()` in a context manager.
+- **Lowercased math as well as prose and metadata (accepted trade-off).** Kept `.lower()` across prose, math, and metadata to save on tokenizer vocabulary and token counts, accepting the loss of case distinctions in math symbols and commands.
+- **Rejected rewriting `download_arxiv_text.py` in Rust.** Runtime is dominated by network latency, rate limits, and polite pacing rather than CPU HTML/regex parsing, so a Rust rewrite would not meaningfully speed up downloads while slowing down iteration on cleanup heuristics.

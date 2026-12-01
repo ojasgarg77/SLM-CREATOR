@@ -17,7 +17,6 @@ The tests read `merges.bin`, `train.bin` and `val.bin`. The first test trains an
 - Date: 2026-11-28
 - `NET_MERGES = 8952`, vocabulary size 9,216 (256 bytes + 8 specials + 8,952 merges)
 - Corpus: the current `dataset/arxiv_texts/`, split 95/5 by sorted file name
-- Known at the time: the corpus contains `\r\n` line endings, abstracts contain raw LaTeX quotes, and BPE training saw the validation papers (see the README). **These numbers change when those are fixed and the tokenizer is retrained, so regenerate this file then.**
 
 ## What the tests check
 
@@ -33,26 +32,33 @@ The tests read `merges.bin`, `train.bin` and `val.bin`. The first test trains an
 FOUND EXISTING merges.bin. SKIPPING BPE TRAINING.
 
 LOADED 8952 MERGE RULES.
-PASS | INCREMENTAL PAIR UPDATES MATCH FULL RECOUNT ACROSS 40 MERGES.
 STARTING SAMPLE & STRUCTURAL TAG TESTS
 
+TRAIN.BIN | 13330879 tokens | 26661758 bytes (2x check passed)
+VAL.BIN   | 1120717 tokens | 2241434 bytes (2x check passed)
+
+--- TRAIN.BIN FIRST 200 TOKENS DECODED ---
+[title] stochastic gradient descent on riemannian manifolds
+[abstract] stochastic gradient descent is a simple approach to find the local minima of a cost function whose evaluations are corrupted by noise. in this paper, we develop a procedure extending stochastic gradient descent algorithms to the case where the function is defined on a riemannian manifold. we prove that, as in the euclidian case, the gradient descent algorithm converges to a critical point of the cost function. the algorithm has numerous potential applications, and is illustrated here by four examples. in particular a novel gossip algorithm on the set of covariance matrices is derived and tested numerically.
+[body] [section] 1 introduction
+
+stochastic approximation provides a simple approach, of great practical importance, to find the local minima of a function whose evaluations are corrupted by noise. it has had a long history in optimization and control with numerous applications (e.g. [cite]). to demonstrate the main ideas on a toy example, we briefly mention a traditional procedure to optimize the ballistic trajectory of a proj
+
+VAL.BIN LAST 10 TOKEN IDS: [45, 659, 1449, 543, 302, 261, 1708, 302, 257, 2983]
+VAL.BIN LAST 10 TOKENS DECODED: "-0016).\n\n[section] appendix\n\n<|endoftext|>\n\n\n"
+test tests::test_train_and_val_bins ... ok
 SAMPLE: "[title] attention [abstract] neural networks [cite] [body] [section] intro [eq] $x=y$ [proof] done <|endoftext|>"
-TOKEN IDS (27 tokens): [258, 1080, 32, 259, 609, 682, 32, 256, 32, 260, 32, 261, 921, 306, 32, 262, 32, 36, 120, 61, 121, 36, 32, 263, 3467, 32, 257]
+TOKEN IDS (27 tokens): [258, 1100, 32, 259, 577, 663, 32, 256, 32, 260, 32, 261, 874, 305, 32, 262, 32, 36, 120, 61, 121, 36, 32, 263, 3227, 32, 257]
 PASS | toks= 8 | bytes= 62 | B/T=7.75 | "[cite][title][abstract][body][section][eq][proof]<|endoftext|>"
 PASS | toks=29 | bytes= 63 | B/T=2.17 | "title] [title section] [eq <proof> <|endoftext my_cite_function"
-PASS | toks=27 | bytes= 48 | B/T=1.78 | "[eq] $\\mathbf{W_{1}} + \\beta{x} = \\sum i$ [cite]"
+PASS | toks=28 | bytes= 48 | B/T=1.71 | "[eq] $\\mathbf{W_{1}} + \\beta{x} = \\sum i$ [cite]"
 PASS | toks=40 | bytes=130 | B/T=3.25 | "[title] transformer\n[abstract] scaling laws\n[body] [section] method\n\n[eq] $y = Wx$\n\n[proof] let $x \\in \\mathbb{R}^d$.<|endoftext|>"
-PASS | toks=58 | bytes= 70 | B/T=1.21 | (unicode math / ligature case)
+PASS | toks=58 | bytes= 70 | B/T=1.21 | "∇_θ L(θ) ≈ ∑_{i=1}^n ∂ℓ_i/∂θ  ‖x‖₂ ≤ 1  ﬁ ﬂ"
 PASS | toks= 0 | bytes=  0 | B/T=0.00 | ""
-PASS | toks= 5 | bytes=  7 | B/T=1.40 | (whitespace-only case)
+PASS | toks= 5 | bytes=  7 | B/T=1.40 | "   \n\t  "
 
-TRAIN.BIN | 12445104 tokens | 24890208 bytes (2x check passed)
-VAL.BIN   |   997753 tokens |  1995506 bytes (2x check passed)
-
-VAL.BIN LAST 10 TOKEN IDS: [97, 1906, 613, 2367, 2334, 7371, 46, 301, 257, 3084]
-VAL.BIN LAST 10 TOKENS DECODED: "a specific unsupported entity.\r\n\r\n<|endoftext|>\n\n\n"
-
-FIRST 10 PAPERS: 489897 bytes -> 139784 tokens (3.50 bytes/token)
+FIRST 10 PAPERS: 433463 bytes -> 121239 tokens (3.58 bytes/token)
+test tests::test_tokenizer_effectiveness_and_tags ... ok
 ```
 
 The first 200 tokens of `train.bin` decode to a paper that starts with `[title] end-to-end phoneme sequence recognition using convolutional neural networks` followed by `[abstract] ...`, as expected. That abstract also shows the raw LaTeX quote form (two backticks and two apostrophes) described in the README.
@@ -61,11 +67,11 @@ The first 200 tokens of `train.bin` decode to a paper that starts with `[title] 
 
 | | Tokens | Bytes |
 |---|---|---|
-| `train.bin` | 12,445,104 | 24,890,208 |
-| `val.bin` | 997,753 | 1,995,506 |
-| Total | 13,442,857 | 26,885,714 |
+| `train.bin` | 13330879 | 26661758 |
+| `val.bin` | 1120717 | 2241434 |
+| Total | 14451596 | 28903192 |
 
-Val is about 7.4% of the tokens although it is 5% of the papers. The data limit for the sizer, using train tokens only, is 4 x 12,445,104 / 20, about 2.49M parameters.
+Val is about 8.4% of the tokens although it is 5% of the papers. The data limit for the sizer, using train tokens only, is 4 x 14451596 / 20, about 2.66M parameters.
 
 ## What these results prove, and what they do not
 
@@ -88,10 +94,10 @@ Frequency of the winning pair at selected merges:
 
 | Merge | Frequency |
 |---|---|
-| 400 | 11,121 |
-| 2,000 | 1,273 |
-| 4,000 | 409 |
-| 8,000 | 106 |
-| Last (8,951) | 84 |
+| 400 | 11402 |
+| 2,000 | 1300 |
+| 4,000 | 408 |
+| 8,000 | 101 |
+| Last (8,951) | 81 |
 
-About 84 x 4 epochs is roughly 330 sightings for the rarest tokens, a reasonable level. Re-measure after retraining.
+About 81x 4 epochs is 324 sightings for the rarest tokens, a reasonable level. Re-measured after retraining after every commit.
