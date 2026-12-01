@@ -6,6 +6,7 @@ __pycache__/
 .vscode/*
 !.vscode/settings.json
 **/target/
+venv
 
 dataset/
 tests.py
