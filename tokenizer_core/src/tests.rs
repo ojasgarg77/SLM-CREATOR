@@ -2,10 +2,10 @@ use super::*;
 
 #[test]
 fn test_tokenizer_effectiveness_and_tags(){
+    let (dataset_contents,_)=create_dataset();
     if !Path::new("merges.bin").exists(){
         println!("STARTING BPE....\n\n");
-        let file_contents=read_files();
-        bpe(&file_contents);
+        bpe(&dataset_contents);
     }else{
         println!("FOUND EXISTING merges.bin. SKIPPING BPE TRAINING.\n");
     }

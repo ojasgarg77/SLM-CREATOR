@@ -25,10 +25,10 @@ fn get_special_id(token: &str)->Option<u16>{
 }
 
 fn main(){
+    let (dataset_contents,test_contents)=create_dataset();
     if !Path::new("merges.bin").exists(){
         println!("STARTING BPE....\n\n");
-        let file_contents=read_files();
-        bpe(&file_contents);
+        bpe(&dataset_contents);
     }else{
         println!("FOUND EXISTING merges.bin. SKIPPING BPE TRAINING.\n");
     }
@@ -40,47 +40,22 @@ fn main(){
 
     if !Path::new("train.bin").exists() || !Path::new("val.bin").exists(){
         println!("GENERATING TRAIN AND VAL BINARY FILES....\n");
-        let (dataset_contents,test_contents)=create_dataset();
-
         let train_ids=tokenizer.encode(&dataset_contents);
-        println!("TRAIN TOKENS:{}",train_ids.len());
+        let train_tokens=train_ids.len();
+        println!("TRAIN TOKENS: {} AND BYTES: {}",train_tokens,train_tokens*2);
         write_tokens("train.bin",&train_ids);
 
         let test_ids = tokenizer.encode(&test_contents);
-        println!("TEST TOKENS:{}",test_ids.len());
+        let test_tokens=test_ids.len();
+        println!("TEST TOKENS: {} AND BYTES: {}",test_tokens,test_tokens*2);
         write_tokens("val.bin",&test_ids);
+        println!("TOTAL TOKENS-- {} AND BYTES-- {}",test_tokens+train_tokens,(test_tokens+train_tokens)*2);  
     }else{
         println!("FOUND EXISTING train.bin AND val.bin. SKIPPING DATASET ENCODING.\n");
     }
     let sample_ids=tokenizer.encode("[title] hello world");
-    println!("DECODE CHECK: {}",tokenizer.decode(&sample_ids).unwrap());    
+    println!("DECODE CHECK: {}",tokenizer.decode(&sample_ids).unwrap());  
 }
-
-fn read_files()->String{
-    let folder_location="../dataset/arxiv_texts";
-    let mut all_contents=String::new();
-
-    let entries: fs::ReadDir=fs::read_dir(folder_location)
-        .expect("ERROR IN READING DIRECTORY FILES.");
-
-    for entry in entries.flatten(){
-    //Here .flatten() unwraps the successful directory entries and silently skips any entries that failed to read.
-        let path=entry.path();
-
-        if path.is_file() && path.extension().and_then(|s| s.to_str())==Some("txt"){
-        //Ensures that path points to the file and then path.extension() extracts file extraction and outputs a Option<&OsStr>.
-        //.and_then(|s| s.to_str()) converts that into Option<&str>. Only when a file has both a valid extension and utf8 in it, it will become utf-8.
-            let contents=fs::read_to_string(&path)
-            .unwrap_or_else(|_| panic!("FAILED TO READ FILES{:?}",path));
-            //Here _ in | | is just an empty variable used to capture any error if one were to occour.
-            all_contents.push_str(&contents);
-            all_contents.push_str("<|endoftext|>\n\n\n");
-        }
-    }
-    all_contents
-}
-//all_contents is a string with all the contents of the arxiv_texts(currently) to avoid them from being clumped up together
-//i also push <|endoftext|> token and 3 new lines after each document.
 
 
 fn count_pairs(tokenized_chunks:&[(Vec<u16>,usize)])->IndexMap<(u16,u16),usize>{
