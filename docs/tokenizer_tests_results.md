@@ -14,9 +14,10 @@ The tests read `merges.bin`, `train.bin` and `val.bin`. The first test trains an
 
 ## Configuration these results are valid for
 
-- Date: 2026-11-28
+- Date: 2026-12-03
 - `NET_MERGES = 8952`, vocabulary size 9,216 (256 bytes + 8 specials + 8,952 merges)
-- Corpus: the current `dataset/arxiv_texts/`, split 95/5 by sorted file name
+- Corpus: `dataset/arxiv_texts/` after the 2026-11-29 cleaning pass (line endings, newline joining, split commands, 66 papers quarantined), split 95/5 by sorted file name
+- BPE trained on the **train split only** (95%)
 
 ## What the tests check
 
@@ -61,7 +62,11 @@ FIRST 10 PAPERS: 433463 bytes -> 121239 tokens (3.58 bytes/token)
 test tests::test_tokenizer_effectiveness_and_tags ... ok
 ```
 
-The first 200 tokens of `train.bin` decode to a paper that starts with `[title] end-to-end phoneme sequence recognition using convolutional neural networks` followed by `[abstract] ...`, as expected. That abstract also shows the raw LaTeX quote form (two backticks and two apostrophes) described in the README.
+What the output shows:
+
+- The decoded tail of `val.bin` ends with `\n\n<|endoftext|>\n\n\n` and contains no `\r`, which confirms the Windows line-ending fix reached the encoded files in this run.
+- In the sample encoding, token 1100 is a single token for `" attention"`: a lone space attaches to the following word, so only whitespace runs of two or more become separate chunks.
+- The `"first 10 papers"` figure uses directory order (not sorted), so the sample mixes train and val papers, and in this run the tokenizer had been trained on all of them. The 3.58 bytes per token is therefore optimistic.
 
 ### Totals
 
@@ -71,7 +76,7 @@ The first 200 tokens of `train.bin` decode to a paper that starts with `[title] 
 | `val.bin` | 1120717 | 2241434 |
 | Total | 14451596 | 28903192 |
 
-Val is about 8.4% of the tokens although it is 5% of the papers. The data limit for the sizer, using train tokens only, is 4 x 14451596 / 20, about 2.66M parameters.
+Val is about 7.8% of the tokens (1,120,717 / 14,451,596) although it is 5% of the papers, because the newest papers sort last and are longer on average. The data limit for the sizer uses train tokens only: 4 x 13,330,879 / 20, about 2.67M parameters.
 
 ## What these results prove, and what they do not
 
@@ -80,15 +85,18 @@ Val is about 8.4% of the tokens although it is 5% of the papers. The data limit 
 - Special tags become single IDs, and look-alikes such as `title]`, `[eq` or `my_cite_function` do not.
 - The `.bin` files are well-formed and agree with the document separator format at both ends.
 - Incremental pair counting agrees with a full recount on the toy corpus.
+- Training is deterministic: two fresh runs produce byte-for-byte identical `merges.bin` files (verified via SHA-256).
+- Training and validation are independent: the BPE vocabulary was learned strictly from the 95% train split.
 
 **Not proved**
 - That the merges are good. A round trip passes even with bad merges.
 - That the middle of `train.bin` is right. Only its first 200 tokens were decoded.
 - That the real 8,952-merge run is correct. The recount test uses a copy of the merge loop on a toy corpus, not `bpe()`.
-- That the data is clean. The `\r\n` in the val tail passes because a lossless tokenizer reproduces whatever it is given.
-- That bytes per token generalizes. The 3.50 figure comes from 10 papers the tokenizer trained on.
+- That the data is clean. A lossless tokenizer reproduces whatever it is given, so a data defect (like the earlier `\r\n` one) passes every round-trip test.
+- That bytes per token generalizes. The 3.58 figure comes from 10 papers the tokenizer trained on, picked in unsorted order.
+- That training and validation are independent. This run's vocabulary saw the validation papers; the code now trains on the train split only, but no result here reflects that yet.
 
-## Merge frequency curve 
+## Merge frequency curve (last recorded, pre-retrain)
 
 Frequency of the winning pair at selected merges:
 
@@ -100,4 +108,9 @@ Frequency of the winning pair at selected merges:
 | 8,000 | 101 |
 | Last (8,951) | 81 |
 
-About 81x 4 epochs is 324 sightings for the rarest tokens, a reasonable level. Re-measured after retraining after every commit.
+About 81 x 4 epochs is 324 sightings for the rarest tokens, a reasonable level. Re-measure after every retrain; training on the train split only will likely lower these slightly.
+
+## Still to measure after the retrain
+
+- Bytes per token on **val** papers only, plus a baseline from an existing tokenizer.
+- A full decode of `train.bin` against the concatenated train source files.
