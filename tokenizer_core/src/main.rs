@@ -26,9 +26,11 @@ fn get_special_id(token: &str)->Option<u16>{
 
 fn main(){
     let (dataset_contents,test_contents)=create_dataset();
+    let mut retrained=false;
     if !Path::new("merges.bin").exists(){
         println!("STARTING BPE....\n\n");
         bpe(&dataset_contents);
+        retrained=true;
     }else{
         println!("FOUND EXISTING merges.bin. SKIPPING BPE TRAINING.\n");
     }
@@ -38,7 +40,7 @@ fn main(){
 
     let tokenizer=Tokenizer::new(&merges);
 
-    if !Path::new("train.bin").exists() || !Path::new("val.bin").exists(){
+    if retrained || !Path::new("train.bin").exists() || !Path::new("val.bin").exists(){
         println!("GENERATING TRAIN AND VAL BINARY FILES....\n");
         let train_ids=tokenizer.encode(&dataset_contents);
         let train_tokens=train_ids.len();

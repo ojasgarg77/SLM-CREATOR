@@ -6,43 +6,43 @@ from bs4 import BeautifulSoup, Comment, NavigableString, ProcessingInstruction
 import time
 import unicodedata
 
-SPLIT_COMMANDS=[
+SPLIT_COMMANDS = [
+    (r"\\long\s+rightarrow", r"\\longrightarrow"),
+    (r"\\long\s+leftarrow", r"\\longleftarrow"),
+    (r"\\long\s+Rightarrow", r"\\Longrightarrow"),
+    (r"\\long\s+Leftarrow", r"\\Longleftarrow"),
+    (r"\\long\s+leftrightarrow", r"\\longleftrightarrow"),
+    (r"\\long\s+Leftrightarrow", r"\\Longleftrightarrow"),
+    (r"\\long\s+mapsto", r"\\longmapsto"),
+    (r"\\left\s+rightarrow", r"\\leftrightarrow"),
+    (r"\\Left\s+rightarrow", r"\\Leftrightarrow"),
     (r"\\right\s+arrow", r"\\rightarrow"),
     (r"\\left\s+arrow", r"\\leftarrow"),
     (r"\\Right\s+arrow", r"\\Rightarrow"),
     (r"\\Left\s+arrow", r"\\Leftarrow"),
-    (r"\\long\s+rightarrow", r"\\longrightarrow"),
-    (r"\\long\s+leftarrow", r"\\longleftarrow"),
     (r"\\map\s+sto", r"\\mapsto"),
     (r"\\math\s+bb", r"\\mathbb"),
     (r"\\math\s+cal", r"\\mathcal"),
     (r"\\math\s+bf", r"\\mathbf"),
     (r"\\math\s+rm", r"\\mathrm"),
     (r"\\math\s+it", r"\\mathit"),
-    (r"\\over\s+line", r"\\overline"),
-    (r"\\under\s+line", r"\\underline"),
-    (r"\\ldot\s+s", r"\\ldots"),
-    (r"\\left\s+rightarrow", r"\\leftrightarrow"),
-    (r"\\Left\s+rightarrow", r"\\Leftrightarrow"),
-    (r"\\long\s+Rightarrow", r"\\Longrightarrow"),
-    (r"\\long\s+Leftarrow", r"\\Longleftarrow"),
-    (r"\\long\s+leftrightarrow", r"\\longleftrightarrow"),
-    (r"\\long\s+Leftrightarrow", r"\\Longleftrightarrow"),
-    (r"\\long\s+mapsto", r"\\longmapsto"),
     (r"\\math\s+sf", r"\\mathsf"),
     (r"\\math\s+tt", r"\\mathtt"),
     (r"\\math\s+frak", r"\\mathfrak"),
     (r"\\math\s+scr", r"\\mathscr"),
+    (r"\\over\s+line", r"\\overline"),
+    (r"\\under\s+line", r"\\underline"),
     (r"\\over\s+brace", r"\\overbrace"),
     (r"\\under\s+brace", r"\\underbrace"),
     (r"\\over\s+set", r"\\overset"),
     (r"\\under\s+set", r"\\underset"),
     (r"\\wide\s+hat", r"\\widehat"),
     (r"\\wide\s+tilde", r"\\widetilde"),
-    (r"\\sub\s+set", r"\\subset"),
     (r"\\sub\s+seteq", r"\\subseteq"),
-    (r"\\sup\s+set", r"\\supset"),
+    (r"\\sub\s+set", r"\\subset"),
     (r"\\sup\s+seteq", r"\\supseteq"),
+    (r"\\sup\s+set", r"\\supset"),
+    (r"\\ldot\s+s", r"\\ldots"),
     (r"\\in\s+fty", r"\\infty"),
     (r"\\for\s+all", r"\\forall"),
     (r"\\app\s+rox", r"\\approx"),
@@ -111,7 +111,6 @@ def clean_paper_text(text: str)->str:
         block=re.sub(r'([\(\[\{])\s+', r'\1', block)
         block=re.sub(r'\s+([\)\]\}])', r'\1', block)
         block=re.sub(r'\s+([,\.\?!;:])', r'\1', block)
-        # Only collapse spaces immediately inside quotes when the quote isn't joining two separate quoted spans
         block=re.sub(r'(?<![\w"\'])\"\s+([^"\n]+?)\s+\"(?![\w"\'])', r'"\1"', block)
         block=re.sub(r'([a-zA-Z])-\s+([a-zA-Z])', r'\1-\2', block)
         block=re.sub(r' {2,}', ' ', block).strip()
@@ -441,7 +440,7 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
 
                         tmp_path=filepath.with_suffix(".tmp")
                         with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
-                            f.write(file_content)
+                            f.write(file_content.lower())
                         tmp_path.replace(filepath)
 
                         if filepath.stat().st_size>1:
