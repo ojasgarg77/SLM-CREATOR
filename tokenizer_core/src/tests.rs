@@ -118,7 +118,7 @@ fn test_tokenizer_effectiveness_and_tags(){
                     total_bytes+=text.as_bytes().len();
                     total_tokens+=paper_ids.len();
                     files_checked+=1;
-                    if files_checked>=10{
+                    if files_checked>=100{
                         break;
                     }
                 }
