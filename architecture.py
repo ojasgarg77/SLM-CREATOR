@@ -9,10 +9,6 @@ import time
 import statistics
 import inspect
 
-os.environ["CUDA_DEVICE_ORDER"]="PCI_BUS_ID"
-
-print("HARDWARE ARCHITECTURE CHECKER AND ANALYZER\n")
-
 def has_bf16_support(gpu_index:int)->bool:
     if not torch.cuda.is_available():
         return False
@@ -213,7 +209,7 @@ def scan_hardware():
                 print("INVALID INDEX NUMBER. PLEASE SELECT A VALID INDEX.(1/2/3.........)")
             except ValueError:
                 print("PLEASE ENTER A VALID NUMBER.")
-detected_hardware=scan_hardware()
+
 
 def identify_os():
     base_path=os.path.join("sizer_core", "target", "release", "sizer_core")
@@ -227,40 +223,48 @@ def dataset_tokens():
     return data_extractor.main()
     
 
-if detected_hardware[0]=="cpu":
-    print("NO DEDICATED AI-GPU DRIVERS DETECTED.")
-else:
-    try:
-        import torch
-    except ImportError:
-        print("GPU DETECTED,BUT PYTORCH IS NOT INSTALLED.PLEASE INSTALL PYTORCH WITH CUDA/ROCm SUPPORT.")
-        sys.exit(1)
-    allocated_time=ask_training_time()
-    tflops_computed=compute_TFLOPS(detected_hardware[0],
-        gpu_index=int(detected_hardware[2]),
-        expected_name=detected_hardware[3]
-        )
-    total_dataset_tokens=dataset_tokens()
-    sizer_binary=identify_os()
-    if sys.platform !="win32" and os.path.exists(sizer_binary):
-        os.chmod (sizer_binary, 0o755)
-    while True:
+if __name__=="__main__":
+    os.environ["CUDA_DEVICE_ORDER"]="PCI_BUS_ID"
+    print("HARDWARE ARCHITECTURE CHECKER AND ANALYZER\n")
+
+    detected_hardware=scan_hardware()
+
+    if detected_hardware[0]=="cpu":
+        print("NO DEDICATED AI-GPU DRIVERS DETECTED.")
+    else:
         try:
-            result=subprocess.run([sizer_binary]
-            ,input=f"{detected_hardware[1]}\n{allocated_time}\n{tflops_computed}\n{total_dataset_tokens}\n",text=True,check=True,capture_output=True)
-            total_params=int(result.stdout.strip())
-            print(f"MAXIMUM THEORETICAL PARAMETERS FOR THE MODEL IS--{total_params}")
-            if total_params==100_000_000:
-                print(f"\nMAXIMUM LIMIT FOR THE PROGRAM REACHED-{total_params}")
-            break
-        except FileNotFoundError:
-            print("\nENSURE THAT U HAVE FOLLOWED ALL INSTRUCTIONS, HAVE RUST INSTALLED AND (sizer_core) SET UP AND DATASET SET UP.")
-            choice=input("AFTER COMPLETING PRESS ENTER: (OR TYPE q to quit)").strip().lower()
-            if choice=="q":
+            import torch
+        except ImportError:
+            print("GPU DETECTED,BUT PYTORCH IS NOT INSTALLED.PLEASE INSTALL PYTORCH WITH CUDA/ROCm SUPPORT.")
+            sys.exit(1)
+
+        allocated_time=ask_training_time()
+        tflops_computed=compute_TFLOPS(detected_hardware[0],
+            gpu_index=int(detected_hardware[2]),
+            expected_name=detected_hardware[3]
+            )
+
+        total_dataset_tokens=dataset_tokens()
+        sizer_binary=identify_os()
+        if sys.platform !="win32" and os.path.exists(sizer_binary):
+            os.chmod (sizer_binary, 0o755)
+        while True:
+            try:
+                result=subprocess.run([sizer_binary]
+                ,input=f"{detected_hardware[1]}\n{allocated_time}\n{tflops_computed}\n{total_dataset_tokens}\n",text=True,check=True,capture_output=True)
+                total_params=int(result.stdout.strip())
+                print(f"MAXIMUM THEORETICAL PARAMETERS FOR THE MODEL IS--{total_params}")
+                if total_params==100_000_000:
+                    print(f"\nMAXIMUM LIMIT FOR THE PROGRAM REACHED-{total_params}")
                 break
-        except subprocess.CalledProcessError as eprintln_error:
-            print("EXIT CODE", eprintln_error.returncode)
-            print("RUST SIDE ERROR", eprintln_error.stderr)
-            break
+            except FileNotFoundError:
+                print("\nENSURE THAT U HAVE FOLLOWED ALL INSTRUCTIONS, HAVE RUST INSTALLED AND (sizer_core) SET UP AND DATASET SET UP.")
+                choice=input("AFTER COMPLETING PRESS ENTER: (OR TYPE q to quit)").strip().lower()
+                if choice=="q":
+                    break
+            except subprocess.CalledProcessError as eprintln_error:
+                print("EXIT CODE", eprintln_error.returncode)
+                print("RUST SIDE ERROR", eprintln_error.stderr)
+                break
 
 # sizer_core stdin contract: line 1 = VRAM (MiB), line 2 = hours, line 3 = tflops_computed line 4 = total dataset tokens.
