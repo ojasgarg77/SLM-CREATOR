@@ -1,5 +1,6 @@
 torch
 arxiv
+numpy
 
 requests
 beautifulsoup4

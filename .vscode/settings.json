@@ -1,7 +1,7 @@
 {
     "python.REPL.enableREPLSmartSend": false,
-    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+    "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+    "python.useEnvironmentsExtension": true,
     "python.terminal.activateEnvironment": true,
-    "python.experiments.optOutFrom": ["pythonTerminalEnvVarActivation"],
-    "python.terminal.shellIntegration.enabled": false
+    "python-envs.terminal.autoActivationType": "shellStartup"
 }

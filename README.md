@@ -27,7 +27,7 @@ I do not own a GPU for my primary development environment. Real training and ben
 
 ## Current status
 
-- ✅ **Hardware detection** (`architecture.py`): detects the GPU (name, VRAM in MiB, index), lets the user pick one if several exist, and asks for the training-time budget in whole hours. Tested on an RTX 3050 laptop GPU; AMD paths are open for community testing. On a CPU-only machine the script currently stops after printing a notice: benchmarking and sizing are skipped, so there is no CPU sizing path yet. Devices reporting under 1024 MiB of VRAM are ignored to filter out integrated graphics, and vendor CLI queries enforce a 10-second timeout. All of this runs at import time, so the file cannot yet be imported by a training script without triggering the interactive flow.
+- ✅ **Hardware detection** (`architecture.py`): detects the GPU (name, VRAM in MiB, index), lets the user pick one if several exist, and asks for the training-time budget in whole hours. Tested on an RTX 3050 laptop GPU; AMD paths are open for community testing. On a CPU-only machine the script currently stops after printing a notice: benchmarking and sizing are skipped, so there is no CPU sizing path yet. Devices reporting under 1024 MiB of VRAM are ignored to filter out integrated graphics, and vendor CLI queries enforce a 10-second timeout. The interactive detection and benchmark flow is now guarded behind `if __name__ == "__main__":` so helper functions can be imported without triggering CLI prompts.
 
 - ✅ **TFLOPS benchmark** (`architecture.py`): 4096x4096 matmul on the selected GPU, in bf16 when natively supported (otherwise fp32, and it says so), after a 12-second thermal warmup. Reports the median of 10 runs. Matches the vendor tool's GPU name to PyTorch's device so the right card is benchmarked (two identical cards would always resolve to the first). Measured on the RTX 3050 laptop GPU (6 GB, Windows 11): native bf16 median depends on power state, around **~16.6 TFLOPS** plugged in (65 W TGP) and **~9-10 TFLOPS** on battery. Always benchmark in the power state you will train in.
 
@@ -72,11 +72,13 @@ I do not own a GPU for my primary development environment. Real training and ben
   - **Verified** (see the results file): token counts recorded, file sizes are twice the counts, the decoded head of `train.bin` starts with `[title]` and reads like a paper, and the tail of `val.bin` ends with 257 and the newline tokens.
   - **Stale-file trap (mostly guarded):** `train.bin` and `val.bin` are only valid for the exact `merges.bin` that produced them. `main()` now tracks a `retrained` flag, so deleting `merges.bin` automatically triggers regeneration of both `train.bin` and `val.bin`. However, if you manually swap in a pre-built `merges.bin` without retraining, or only change the corpus without deleting `merges.bin`, you still need to delete the old `.bin` files manually.
 
-- ⏳ **Next: batching, model, training loop.** Not started:
-  1. **Batching (Python):** memory-map `train.bin` as little-endian `uint16`, take a random window of tokens as `x` and the same window shifted by one as `y`.
-  2. **Model:** token embedding, causal self-attention, MLP, layer norm, residual connections, output layer tied to the embedding table.
-  3. **Training loop:** bf16 autocast, AdamW, learning-rate warmup and decay, periodic loss on `val.bin`.
-  4. Dataset specialization matching and inference with KV-cache come later.
+- ✅ **Batching** (`dataset_reader.py`): memory-maps `tokenizer_core/train.bin` and `tokenizer_core/val.bin` as little-endian `uint16` (`<u2`), samples `batch_size` random starting offsets via `torch.randint`, constructs `(x, y)` pairs of shape `(batch_size, block_size)` (with `y` shifted right by 1 token and cast to `int64`), and moves tensors to the active device (`cuda` or `cpu`).
+
+- ⏳ **Next: model, training loop.** Not started:
+  1. **Model (`model.py`):** token and positional embeddings, causal self-attention, MLP, layer norm, residual connections, output layer tied to the embedding table.
+  2. **Training loop (`train.py`):** bf16 autocast, AdamW, learning-rate warmup and decay, periodic loss on `val.bin`.
+  3. Dataset specialization matching and inference with KV-cache come later.
+
 
 ## Measuring the efficiency factor
 
@@ -114,6 +116,7 @@ From the project root:
 ```bash
 python download_arxiv_text.py     # downloads and cleans arXiv papers (needs internet)
 python architecture.py            # hardware detection, benchmark, token count and sizing
+python dataset_reader.py          # sanity-checks memory-mapped (x, y) batch sampling
 ```
 
 The tokenizer is not connected to the Python side yet and runs on its own from inside its folder. One `cargo run --release` does everything in order, skipping any step whose output already exists: it trains BPE on the train split and writes `merges.bin`, loads and checks it, then encodes the papers into `train.bin` and `val.bin` and prints the token counts. **Delete `merges.bin` whenever the dataset, the special-token list, or `NET_MERGES` changes** (which now automatically regenerates `train.bin` and `val.bin` as well), otherwise the run only loads the existing files:
