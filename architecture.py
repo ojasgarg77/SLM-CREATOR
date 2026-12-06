@@ -8,6 +8,7 @@ import io
 import time
 import statistics
 import inspect
+from pathlib import Path 
 
 def has_bf16_support(gpu_index:int)->bool:
     if not torch.cuda.is_available():
@@ -36,7 +37,7 @@ def resolve_pytorch_index(expected_name:str, fallback_idx:int)->int:
         return 0
 
 
-def compute_TFLOPS(architecture_type,gpu_index=0,expected_name="",warmup_seconds=12.0,num_runs=10):
+def compute_TFLOPS(architecture_type,gpu_index=0,expected_name="",warmup_seconds=12.0,num_runs=10)->int:
     if architecture_type=="cpu":
         print("\nSkipped TFLOPS calculation due to absence of GPU.")
         return 0.0
@@ -90,7 +91,7 @@ def compute_TFLOPS(architecture_type,gpu_index=0,expected_name="",warmup_seconds
     return median_tflops
 
 
-def ask_training_time():
+def ask_training_time()->int:
     while True:
         training_time=input("Please input the time u have for training the model (in hours)--").strip()
         try:
@@ -211,16 +212,22 @@ def scan_hardware():
                 print("PLEASE ENTER A VALID NUMBER.")
 
 
-def identify_os():
+def identify_os()->str:
     base_path=os.path.join("sizer_core", "target", "release", "sizer_core")
     if sys.platform=="win32":
         return base_path+".exe"
     return base_path
 
 
-def dataset_tokens():
-    import data_extractor
-    return data_extractor.main()
+def dataset_tokens()->int:
+    path_to_train=Path(__file__).resolve().parent/"tokenizer_core"/"train.bin"
+    if path_to_train is None:
+        print(f"Missing {path_to_train}. Run `cargo run --release` inside `tokenizer_core` first.")
+    byte_size=path_to_train.stat().st_size
+    token_count=byte_size//2
+    if token_count==0:
+        print(f"{train_bin_path} is empty (0 tokens).")
+    return token_count
     
 
 if __name__=="__main__":
@@ -266,5 +273,4 @@ if __name__=="__main__":
                 print("EXIT CODE", eprintln_error.returncode)
                 print("RUST SIDE ERROR", eprintln_error.stderr)
                 break
-
 # sizer_core stdin contract: line 1 = VRAM (MiB), line 2 = hours, line 3 = tflops_computed line 4 = total dataset tokens.
