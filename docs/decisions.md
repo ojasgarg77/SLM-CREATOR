@@ -184,7 +184,6 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - Print one raw `application/x-tex` annotation (for a formula that came out as `\dot sc`) before any of our functions run. If the stray space is already there, the converter causes it and the table is the only fix; if not, one of our functions inserts it.
 - Count files with a letter glued after `\displaystyle`, `\quad`, `\qquad`, `\scriptstyle` or `\scriptscriptstyle`, and decide whether the dictionary fix is worth it.
 - The "4 epochs" rule in `sizer_core` is a rule of thumb (little loss up to about 4, diminishing after), not a law; treat it as tunable.
-- Unverified claims from the AI-made summary: quote changes inside math in 8 files, and the extra command joins listed above.
 
 ## 2026-12-01
 
@@ -209,3 +208,21 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Automatic regeneration of `train.bin` and `val.bin` when `merges.bin` is retrained.** `main()` now tracks a `retrained` boolean flag; whenever `merges.bin` is missing and gets freshly trained, `train.bin` and `val.bin` are automatically overwritten instead of skipped.
   - **Reason:** Prevents the stale-file trap where deleting `merges.bin` left old `train.bin` / `val.bin` files on disk holding mismatched token IDs.
   - **Remaining limit:** Manually swapping in a pre-built `merges.bin` or modifying the corpus without deleting `merges.bin` still does not trigger re-encoding; `create_dataset()` also still reads the corpus at startup before checking whether any `.bin` files need to be generated.
+
+## 2026-12-06
+
+- **Batching reads the `.bin` files through `np.memmap` (`dataset_reader.py`).** Both files are opened read-only as little-endian `uint16` (`<u2`), matching how `write_tokens` stores them. A batch is `batch_size` random start offsets from `torch.randint(0, len(data) - block_size, ...)`; `x` is `data[i : i+block_size]` and `y` is the same window shifted by one token.
+  - Reason: nothing is loaded into RAM up front, so the same code keeps working when the corpus grows from about 20M tokens to the planned 100M. Only the slices actually sampled get read.
+  - The upper bound `len - block_size` keeps the last `y` slice inside the file (the last start gives a `y` window ending exactly at `len`).
+  - Slices are cast to `int64` because the embedding layer needs integer (long) indices; `uint16` on its own would not work, and it is only safe because the vocabulary (9,216) is below 65,536.
+  - Known costs, accepted for now:
+    - Offsets are sampled with replacement, so there are no epoch boundaries. "4 epochs" in the sizer therefore means "4 x train-token-count tokens drawn", not four passes with every token seen exactly 4 times.
+    - A window can start mid-paper or cross an `<|endoftext|>` into the next paper. The model sees one paper's end followed by the next paper's `[title]`; this is the same stream format the tokenizer encodes, but I have not measured whether it matters.
+    - The loop over rows is plain Python (32 slices per batch). Fine at this size; revisit if data loading shows up when the training loop is profiled.
+    - Validation batches are also random, so val loss is a noisy estimate; averaging over several batches (or a fixed set of offsets) will be needed in `train.py`.
+  - Not verified: `__main__` only draws one batch and prints nothing, so shapes, dtype and the `y = x shifted by 1` property have not been checked. A test is planned (compare `y[:, :-1]` with `x[:, 1:]`, check shapes and dtype).
+
+- **Sizer token count now comes from `train.bin` (`dataset_tokens()` in `architecture.py`).** Value = file size / 2, train only, since val is never trained on. This replaces the characters / 3.5 estimate, which was off by about 5% and counted val papers too (decided 2026-11-28).
+
+### Open items
+- Add a batching test (shapes, dtype, `y` shifted by one) and make the `__main__` block use its own `block_size` / `batch_size` variables (it defines them but passes 64 and 32 directly).
