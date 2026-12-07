@@ -73,10 +73,13 @@ I do not own a GPU for my primary development environment. Real training and ben
 
 - ✅ **Batching** (`dataset_reader.py`): memory-maps `tokenizer_core/train.bin` and `tokenizer_core/val.bin` as little-endian `uint16` (`<u2`), samples `batch_size` random starting offsets via `torch.randint`, builds `(x, y)` pairs of shape `(batch_size, block_size)` (with `y` shifted by one token and cast to `int64`), and moves them to the active device (`cuda` or `cpu`). Running the file directly is only a sanity check.
 
+- 🔧 **Model** (`model.py`): built on PyTorch `nn.Module` primitives (`nn.Linear`, `F.scaled_dot_product_attention`) rather than custom raw tensor/CUDA kernels.
+  - **Done and verified:** Rotary Position Embeddings (`precompute_rope`, `apply_rope`), causal multi-head self-attention (`CasualSelfAttention` with fused `w_qkv` projection and `F.scaled_dot_product_attention(..., is_causal=True)`), and weight-tied token embedding / `lm_head` layers (`bias=False`). Forward pass shape verified on CUDA (`(32, 128, 128) -> (32, 128, 128)`).
+  - **Remaining in `model.py`:** `MLP` block, Transformer `Block` (pre-norm `LayerNorm` + residual connections), registering `cos`/`sin` as module buffers, and wiring the stacked blocks into `SLM.forward`.
+
 - ⏳ **Next: model, training loop.** Not started:
-  1. **Model (`model.py`):** token and positional embeddings, causal self-attention, MLP, layer norm, residual connections, output layer tied to the embedding table.
-  2. **Training loop (`train.py`):** bf16 autocast, AdamW, learning-rate warmup and decay, periodic loss on `val.bin`. Compare runs by bits per byte (loss in nats / ln 2 / bytes per token), not loss per token, so different vocabulary sizes stay comparable.
-  3. Dataset specialization matching and inference with KV-cache come later.
+  1. **Training loop (`train.py`):** bf16 autocast, AdamW, learning-rate warmup and decay, periodic loss on `val.bin`. Compare runs by bits per byte (loss in nats / ln 2 / bytes per token), not loss per token, so different vocabulary sizes stay comparable.
+  2. Dataset specialization matching and inference with KV-cache come later.
 
 
 ## Measuring the efficiency factor
@@ -115,7 +118,7 @@ From the project root:
 ```bash
 python download_arxiv_text.py     # downloads and cleans arXiv papers (needs internet)
 python architecture.py            # hardware detection, benchmark, token count and sizing
-python dataset_reader.py          # sanity-checks memory-mapped (x, y) batch sampling
+python model.py                   # calls dataset_reader.py and sanity-checks batch loading, RoPE, and model forward shapes
 ```
 
 The tokenizer runs on its own from inside its folder. One `cargo run --release` does everything in order, skipping any step whose output already exists: it trains BPE on the train split and writes `merges.bin`, loads and checks it, then encodes the papers into `train.bin` and `val.bin` and prints the token counts. **Delete `merges.bin` whenever the dataset, the special-token list, or `NET_MERGES` changes** (this automatically regenerates `train.bin` and `val.bin` as well), otherwise the run only loads the existing files:
@@ -132,7 +135,7 @@ cd tokenizer_core
 cargo test --release -- --nocapture
 ```
 
-`architecture.py` and `dataset_reader.py` read the `.bin` files from `tokenizer_core/`, so run the tokenizer step before them.
+`architecture.py` and `model.py` (via `dataset_reader.py`) read the `.bin` files from `tokenizer_core/`, so run the tokenizer step before them.
 
 ## Requirements
 

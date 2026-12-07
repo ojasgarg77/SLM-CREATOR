@@ -226,3 +226,17 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 
 ### Open items
 - Add a batching test (shapes, dtype, `y` shifted by one) and make the `__main__` block use its own `block_size` / `batch_size` variables (it defines them but passes 64 and 32 directly).
+
+## 2026-12-08
+
+- **Built `model.py` on PyTorch `nn.Module` primitives rather than raw tensor/CUDA kernels.**
+  - **Reason:** Hand-writing raw matmul, backward passes, and memory management from scratch cannot realistically match PyTorch's C++/CUDA-optimized kernels (such as cuBLAS and fused FlashAttention-2), which require low-level GPU programming I have not learned yet. Using `nn.Module`, `nn.Linear`, and `F.scaled_dot_product_attention` lets me hand-write and understand the Transformer architecture itself while relying on hardware-optimized kernels so training actually finishes on an RTX 3050.
+- **Model architecture (`model.py`): RoPE instead of learned positional embeddings, weight-tied embeddings, and `F.scaled_dot_product_attention`.**
+  - **Positional encoding (RoPE):** Precomputes `cos` and `sin` tables (`precompute_rope`, `base = 10000.0`, requiring an even `head_dim`) and rotates `Q` and `K` in 2D dimension pairs (`apply_rope`) rather than adding a learned `(block_size, d_model)` position table.
+    - **Reason:** Encodes relative token distances directly in attention dot products via norm-preserving 2D rotations without spending extra embedding parameters, and avoids building an explicit rotation matrix by splitting the last dimension in half (`torch.chunk(..., 2, dim=-1)`).
+  - **Causal multi-head self-attention (`CasualSelfAttention`):** Uses a single fused `w_qkv` linear projection (`d_model -> 3 * d_model`, `bias=False`) split with `torch.chunk`, reshapes into `(B, n_heads, T, head_dim)`, applies RoPE to `Q` and `K`, and runs `F.scaled_dot_product_attention(q, k, v, is_causal=True)` before merging heads into `out_proj` (`bias=False`).
+    - **Reason:** One fused `3 * d_model` matmul is faster than three separate projections, and passing `is_causal=True` (with no explicit mask tensor) dispatches automatically to PyTorch's built-in FlashAttention-2 kernel on Ampere GPUs (RTX 3050) while falling back cleanly to CPU math kernels during local checks.
+  - **Weight tying (`lm_head.weight = token_embedding.weight`, `bias=False`):** Shares the `(vocab_size, d_model)` matrix between input token lookup and output logit projection.
+    - **Reason:** Saves `vocab_size * d_model` parameters (about 1.18M parameters at `vocab_size = 9,216` and `d_model = 128`), which is critical under the ~3.87M data-limited parameter budget.
+  - **Verified so far:** `precompute_rope`, `apply_rope`, and `CasualSelfAttention` forward pass verified on CUDA with dummy `(32, 128, 128)` input, returning `torch.Size([32, 128, 128])`.
+  - **Remaining in `model.py`:** `MLP` block, Transformer `Block` (pre-norm `LayerNorm` + residual connections), registering `cos`/`sin` as module buffers, and wiring the stacked blocks into `SLM.forward`.
