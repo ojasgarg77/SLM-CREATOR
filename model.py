@@ -43,32 +43,6 @@ def apply_rope(x,cos,sin):
     return torch.cat([x_rotated,y_rotated],dim= -1)
     # This glues both the x_rotated and y_rotated into a 32 number vector.
 
-
-class SLM(nn.Module):
-    def __init__(self,vocab_size,d_model,block_size):
-        super().__init__()
-        # This initializes the pytorch base (torch.nn.Module)
-
-        self.token_embedding=nn.Embedding(vocab_size,d_model)
-        # This is our E(Embedding matrix) it is of vocab_size*d_model size filled with gaussian values.
-        # Its role is to act as a lookup table for our embeddings corresponding to token IDs or vocaublary indices.
-
-        self.lm_head=nn.Linear(d_model,vocab_size,bias=False)
-        # This line assigns the full list of logit to each input token. As a token is not represented as it but as a list of vectors coming from the Embedding Matrix.
-        # When the layer runs, it computes the dot product between your current token's hidden state vector and every single word's profile in that matrix.
-        # bias=False saves memory and keeps the layer symmetric with the input embedding layer.
-        # Its role is to act as a reverse lookup to produce logits.
-
-        self.lm_head.weight=self.token_embedding.weight
-        # We tie these weights together to drop memory usage and ensure a better and faster learning.(weight tying)
-
-    def forward(self,idx):
-        # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same.
-           
-        x=self.token_embedding(idx)
-        logits=self.lm_head(x)
-        return logits
-
 class CasualSelfAttention(nn.Module):
     def __init__(self,d_model,n_heads):
         super().__init__()
@@ -108,29 +82,113 @@ class CasualSelfAttention(nn.Module):
 
         q_tilted=apply_rope(q,cos,sin)
         k_tilted=apply_rope(k,cos,sin)
+        # This implements our RoPE mechanism.
+        # v is left unrotated becuase it carries the content being forward and not the address used for matching.
 
-        attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,is_causal=True)
+        drop_p=0.1 if self.training else 0.0
+
+        attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,is_causal=True)
+        # This line is the heart of the entire program and implements casual scaled dot product attention.
+        # Note- This automatically enables FlashAttention-2 or Memory-Efficient Attention.    
 
         return self.out_proj(attention_output.transpose(2,1).contiguous().view(B,T,C))
+        # We swap back the position of T and n_heads so each token outputs sit side by side again. 
+        # .contiguous() packs the memory cleanly so that .view(B, T, C) can concatenate all n_heads * head_dim slices back into one C = d_model vector per token.
 
+
+class MLP(nn.Module):
+    # MLP runs independently on each tokens d_model vector to transform and store knowledge.
+    def __init__(self,d_model):
+        super().__init__()
+
+        self.expansion_layer=nn.Linear(d_model,d_model*4,bias=False)
+        # Projects each tokens embedding vector into a much larger space which expands into a higher D giving more "room" to disentangle complex features and store factual knowledge.
+        # The 4x isnt mandatory its just a rule of thumb popularized by the orginal transformer paper.
+        # This part needs my further experimentation to find the sweet spot for my model. 
+        self.activation_layer=nn.GELU()
+        # Applies the gaussian error linear unit.
+        # This allows positive values through while softly gating negative values which helps the model learn complex patterns.
+        # Also subjected to experimentation on whether to stick with GELU or switch to SwiGLU.
+        self.contraction_layer=nn.Linear(4*d_model,d_model,bias=False)
+        # Compresses the 4× expanded representation back down to the original d_model size.
+        self.drop=nn.Dropout(0.1)
+
+    def forward(self,x):
+        x=self.contraction_layer(self.activation_layer(self.expansion_layer(x)))
+        return self.drop(x)
+
+class Block(nn.Module):
+    def __init__(self,d_model,n_heads):
+        super().__init__()
+
+        self.ln1=nn.RMSNorm(d_model)
+        self.ln2=nn.RMSNorm(d_model)
+
+        self.mlp=MLP(d_model)
+        self.attention=CasualSelfAttention(d_model,n_heads)
+
+    def forward(self,x,cos,sin):
+
+        x=x+self.attention(self.ln1(x),cos,sin)
+        
+        x=x+self.mlp(self.ln2(x))
+
+        return x
+
+
+class SLM(nn.Module):
+    def __init__(self,vocab_size,d_model,block_size,n_heads,n_layers):
+        super().__init__()
+        # This initializes the pytorch base (torch.nn.Module)
+
+        self.token_embedding=nn.Embedding(vocab_size,d_model)
+        self.drop=nn.Dropout(0.1)
+        # This is our E(Embedding matrix) it is of vocab_size*d_model size filled with gaussian values.
+        # Its role is to act as a lookup table for our embeddings corresponding to token IDs or vocaublary indices.
+
+        cos,sin=precompute_rope(block_size,d_model//n_heads,base=10000.0)
+
+        self.register_buffer("cos",cos)
+        self.register_buffer("sin",sin)
+
+        self.blocks=nn.ModuleList(Block(d_model,n_heads) for _ in range(n_layers))
+
+        self.ln_f=nn.RMSNorm(d_model)
+
+        self.lm_head=nn.Linear(d_model,vocab_size,bias=False)
+        # This line assigns the full list of logit to each input token. As a token is not represented as it but as a list of vectors coming from the Embedding Matrix.
+        # When the layer runs, it computes the dot product between your current token's hidden state vector and every single word's profile in that matrix.
+        # bias=False saves memory and keeps the layer symmetric with the input embedding layer.
+        # Its role is to act as a reverse lookup to produce logits.
+
+        self.lm_head.weight=self.token_embedding.weight
+        # We tie these weights together to drop memory usage and ensure a better and faster learning.(weight tying)
+
+    def forward(self,idx):
+        # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same.
+           
+        x=self.drop(self.token_embedding(idx))
+        for block in self.blocks:
+            x=block(x,self.cos,self.sin)
+        x=self.ln_f(x)
+        logits=self.lm_head(x)
+        return logits
 
 if  __name__=="__main__":
-    block_size=128
-    n_heads=4
-    d_model=128
+
+    block_size=512
+    n_heads=8
+    d_model=256
+    n_layers=6
+    batch_size=16
+
+    vocab_size=9216
+
     device="cuda" if torch.cuda.is_available() else "cpu"
-    model=SLM(vocab_size=9216,d_model=128,block_size=128).to(device)
+    model=SLM(vocab_size=vocab_size,d_model=d_model,block_size=block_size,n_heads=n_heads,n_layers=n_layers).to(device)
 
     from dataset_reader import get_batch
-    input_batch,target_batch=get_batch("train", batch_size=32, block_size=128, device=device)
+    input_batch,target_batch=get_batch("train", batch_size=batch_size, block_size=block_size, device=device)
 
     logits=model(input_batch)
-    head_dim=d_model//n_heads
-    cos,sin=precompute_rope(block_size, head_dim, base=10000.0)
-    cos=cos.to(device)
-    sin=sin.to(device)
-
-    attention_output=CasualSelfAttention(d_model,n_heads).to(device)
-    dummy_tensor=torch.randn(32,128,128,device=device)
-    output=attention_output(dummy_tensor,cos,sin)
-    print(output.shape)
+    print(logits.shape)

@@ -221,12 +221,11 @@ def identify_os()->str:
 
 def dataset_tokens()->int:
     path_to_train=Path(__file__).resolve().parent/"tokenizer_core"/"train.bin"
-    if path_to_train is None:
-        print(f"Missing {path_to_train}. Run `cargo run --release` inside `tokenizer_core` first.")
     byte_size=path_to_train.stat().st_size
     token_count=byte_size//2
     if token_count==0:
-        print(f"{train_bin_path} is empty (0 tokens).")
+        print(f"{path_to_train} is empty (0 tokens).\nEither add your desired txt file data or download a couple of papers from download_arxiv_text.py.")
+        sys.exit(1)
     return token_count
     
 

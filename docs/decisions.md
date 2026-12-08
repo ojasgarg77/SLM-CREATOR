@@ -34,19 +34,24 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
     - Binary is not "the industry standard" for tokenizers. GPT-2 uses a JSON vocabulary plus a plain-text merges file, tiktoken uses text files, and Hugging Face tokenizers use JSON. Binary is a legitimate choice, but I should not justify it by saying everyone does it.
     - Costs I accept: the file cannot be read by eye (a small debug print or dump tool will be needed), and it has no header or version number. If the format changes (for example a vocabulary above 65,535, which would need `u32`, or a change to the special-token list), old files would be misread silently. Possible fix later: a few header bytes with a format version and the merge count. *(This cost became real on 2026-11-21, see below.)*
   - Check to add: file size must be a multiple of 6 and equal 6 x the number of merges.
+  
 - **`merges.bin` is not committed.** Added to `.gitignore`. It is generated output that can be rebuilt from the dataset, and the dataset itself is not in the repository.
+
 - **End-of-document token `<|endoftext|>` = ID 257.** `read_files` appends it after every paper. *(Merged tokens originally started at 258; they now start at 264, see 2026-11-21.)*
   - Reason: without a separator the end of one paper runs straight into the start of the next, and the model would learn that unrelated text follows each other. At inference it also gives the model a way to say "this document is finished".
   - It is matched first in the regex and kept as one chunk, like `[cite]`, so merges can never split it or glue it to a neighbour.
   - Special tokens take the fixed IDs just above the raw bytes, before any learned merge, so their IDs never change when the number of merges changes.
+
 - **Math text: strip LaTeX font commands and whitespace inside `$...$`.** `\mathrm`, `\mathbf`, `\it`, `\bf` and similar only change how a formula looks, not what it means, and each variant gives the tokenizer a different spelling of the same thing. Spaces inside math are removed for the same reason. *(Review on 2026-11-21 found three problems, fixed the same day, see below.)*
 
 ## 2026-11-13
 
 - **Explicit BPE tie-breaking rule: smallest `(left, right)` token ID pair wins.** Replaced implicit `max_by_key` insertion-order tie resolution with an explicit `max_by` comparison: compare frequency first, and on a tie pick the lexicographically smallest `(left, right)` token ID tuple (`b.0.cmp(a.0)`).
   - Reason: relying on `IndexMap` insertion order means changing file read order or switching to an incremental pair-counter later could silently change which merges get learned. Comparing token IDs directly guarantees identical merges regardless of traversal order.
+
 - **Vocabulary (`HashMap<u16, Vec<u8>>`) is rebuilt in RAM from `merges.bin`, not stored in a separate file.** `loader` reads the 6-byte records from `merges.bin`, and `build_vocab` reconstructs the byte sequences for the raw bytes, the special tokens and every merged ID in creation order.
   - Reason: `merges.bin` already encodes the full merge tree. Rebuilding the lookup table at startup takes under a millisecond and avoids keeping two files in sync or inventing a variable-length binary format for multi-byte tokens.
+
 - **TFLOPS benchmark (`architecture.py`) hardened for laptops and multi-GPU systems.**
   - **12-second thermal soak + median reporting:** Replaced the 10-iteration warmup with a 12-second continuous matmul loop so laptop GPUs settle past short-term boost clocks into sustained TDP, and switched from mean to median TFLOPS to ignore background OS spikes.
   - **Native BF16 only (`including_emulation=False`):** Checks `torch.cuda.is_bf16_supported(including_emulation=False)` on PyTorch 2.4+ (falling back to compute capability `>= 8.0` on older versions) so pre-Ampere GPUs use native FP32 instead of slow software-emulated BF16.
@@ -57,14 +62,17 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Each distinct chunk is stored once, with a count.** The text is split into chunks, and the same chunk (for example the word "the" or a single space) repeats thousands of times. A `HashMap<Vec<u16>, usize>` counts every distinct chunk while reading, then it is turned into a `Vec<(chunk, count)>` that the merge loop can edit.
   - Reason: merging a word once and multiplying by its count gives exactly the same pair counts as merging every copy, with far less work and memory.
   - The order of the `Vec` is arbitrary (it comes out of a `HashMap`). That is fine because pair counts are sums and the tie rule is explicit, so the learned merges do not depend on the order.
+
 - **Pair counts are computed once and updated incrementally, not recounted every iteration.** The old loop recounted every pair in every chunk for each merge, which cost (corpus size x number of merges). Now, after each merge:
   - the winning pair's entry is removed from the counts;
   - only the chunks that contain the winning pair are touched: their old pairs are subtracted (times the chunk count), the chunk is rewritten, and its new pairs are added (times the chunk count).
   - Risk: a mistake in this bookkeeping would silently give wrong counts and therefore different merges. *(Checked against a full recount on 2026-11-21, see below.)*
   - Side effect: `swap_remove` reorders the `IndexMap`, which is harmless now that the tie rule is explicit.
+
 - **Vocabulary size set to 16,384 tokens (`NET_MERGES` = 16,126).** 256 bytes + 2 special tokens + 16,126 merges = 16,384 (2^14), chosen as a power of two for GPU alignment.
   - Caveat (added 2026-11-19): the real requirement for tensor-core efficiency is usually that dimensions are multiples of 8 (or 64 for the best kernels), not that they are powers of two. I should not claim that a power of two is required, and I have not measured any speed difference.
   - *(Superseded 2026-11-21: the vocabulary is now 9,216, see below.)*
+
 - **PDF input removed.** `data_extractor.py` no longer reads PDFs; `pymupdf` and `dataset/pdfs/` are gone from the setup.
   - Reason: arXiv text now comes from the ar5iv HTML download (see 2026-10-25), which keeps math as LaTeX and identifies citations, tables and authors by class, so the PDF path was no longer needed.
 
@@ -79,9 +87,11 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
     - The merge lookup table must be built once and reused before encoding a whole corpus.
     - Each round scans every pair in the chunk and rewrites the chunk, so the cost per chunk grows quickly with its length. Chunks are single words or whitespace runs, so they are short, but a very long unbroken string would be slow.
     - Not yet verified that encoding text from the training data reproduces exactly the training segmentation.
+
 - **Decoding concatenates the bytes of each token and converts to a string with `from_utf8_lossy`; an unknown ID returns an error.**
   - Reason: every token is a byte sequence, so decoding is just a lookup and a join. An unknown ID means a bug or a corrupt stream, so it is reported instead of skipped silently.
   - Caveat: `from_utf8_lossy` replaces invalid UTF-8 with a replacement character instead of failing. For a full encode-decode round trip this never happens, but a token boundary can fall in the middle of a multi-byte character, so decoding a partial sequence (for example text generated one token at a time) can show replacement characters temporarily.
+
 - **A round-trip check runs at the start of the tokenizer's `main()`:** one sample sentence is encoded, decoded, and compared with the original using `assert_eq!`. It is a cheap guard against a broken `build_vocab`, `encode` or `decode`, and proves that special tokens survive. It is one sentence, not a test suite (larger tests: see 2026-11-21).
 
 ## 2026-11-21
@@ -129,7 +139,9 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Hardware detection (`architecture.py`) hardened against Windows iGPU/ROCm conflicts and missing PyTorch.**
   - **Integrated GPU filtering (`< 1024` MiB VRAM) & subprocess timeouts:** On Windows laptops with both an AMD integrated GPU and a discrete NVIDIA GPU (such as the RTX 3050 test laptop), `scan_hardware()` was probing both `nvidia-smi` and AMD ROCm CLI tools (`amd-smi` / `rocm-smi`), causing Windows console/system errors (`diskpart`-style popups and stalled probes) and treating the AMD iGPU as a selectable discrete GPU. Fixed by suppressing Windows subprocess console windows (`CREATE_NO_WINDOW`), enforcing a 10-second timeout on all vendor CLI calls, and ignoring any AMD device reporting under 1024 MiB of VRAM.
   - **Lazy `torch` import & clean exit on missing binary:** Moved `import torch` inside the GPU-only branch with an explicit `ImportError` message so hardware scanning runs even before PyTorch is installed, and added a `q` quit option when the `sizer_core` release binary is missing instead of looping indefinitely.
+
 - **Committed `.vscode/settings.json` for `.venv` auto-activation.** Added workspace settings (`python.defaultInterpreterPath` and `python.terminal.activateEnvironment`) to the repository so VS Code and Cursor automatically activate `.venv` in new integrated terminals once created, reducing friction and preventing accidental global PyTorch installs.
+
 - **Parallelized chunk encoding with `rayon` in `tokenizer_core` (BPE training still single-threaded).** Added the `rayon` crate so `encode` processes split text chunks in parallel across CPU cores (`par_iter`), speeding up inference and corpus encoding.
   - **Why only `encode` for now:** Each chunk in `encode` is completely independent and replays a fixed, read-only merge lookup table, making data parallelism trivial and deterministic.
   - **Planned next:** Apply `rayon` to the BPE training loop (`bpe()`), where chunks are already stored as independent `(chunk, count)` entries and local pair-count deltas can be computed in parallel before merging counts deterministically.
@@ -139,6 +151,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Tokenizer tests moved into `tokenizer_core/src/tests.rs` and run with `cargo test --release -- --nocapture`; `docs/tokenizer_tests_results.md` now holds results only.** Reason: the results file held a second copy of `main()` and `verify_incremental_bpe` that was already out of date (hardcoded 264 and tag table), and two copies of code drift apart.
   - Three tests pass: round trip and special-token counts (`test_tokenizer_effectiveness_and_tags`), `train.bin` / `val.bin` format (`test_train_and_val_bins`), and the incremental recount (`verify_incremental_bpe`).
   - Limits, known and accepted for now: the tests read `merges.bin`, `train.bin` and `val.bin`, so `cargo run --release` must run first; the first test trains and writes `merges.bin` if it is missing and tests run in parallel, so a clean checkout can race; only the head of `train.bin` and the tail of `val.bin` are decoded; the recount still tests a copy of the merge loop, not `bpe()`.
+
 - **Use the real token count, not the characters / 3.5 estimate.** The first encoded corpus gave 12,445,104 train and 997,753 val tokens; the real ratio was about 3.3 characters per token, so the estimate was roughly 5% low. The sizer should take the count from the size of `train.bin` divided by 2 (train only, since val is not trained on). *(Counts changed on 2026-11-29, see below. `data_extractor.py` can be removed once `architecture.py` reads the file size.)*
 
 ## 2026-11-29 (session ran past midnight)
@@ -189,7 +202,9 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 
 - **Reverted `arxiv.Client()` to default settings.** Dropped explicit `page_size=50, delay_seconds=5.0, num_retries=5` on `arxiv.Client()` so normal/moderate runs do not pay forced 5-second API paging delays.
   - Known cost, accepted for now: large queries (`max_results=5000`) may still hit arXiv rate limits; custom pacing can be restored if needed.
-- **Expanded `SPLIT_COMMANDS` with additional split LaTeX commands.** Added common split arrows, relations, math alphabets, and accents (`\leftrightarrow`, `\Leftrightarrow`, `\Longrightarrow`, `\Longleftarrow`, `\longleftrightarrow`, `\Longleftrightarrow`, `\longmapsto`, `\mathsf`, `\mathtt`, `\mathfrak`, `\mathscr`, `\overbrace`, `\underbrace`, `\overset`, `\underset`, `\widehat`, `\widetilde`, `\subset`, `\subseteq`, `\supset`, `\supseteq`, `\infty`, `\forall`, `\approx`, `\varepsilon`, `\varphi`, `\vartheta`), guarded by `(?![a-zA-Z])` so valid commands are not merged with following letters.
+
+- **Expanded `SPLIT_COMMANDS` with additional split LaTeX commands.** Added common split arrows, relations, math alphabets, and accents, guarded by `(?![a-zA-Z])` so valid commands are not merged with following letters.
+
 - **Hardened `download_arxiv_text.py` (covers 2026-11-21 and 2026-11-29 downloader and math-cleaning items).**
   - Implemented newline/paragraph joining, split-command joining, glued-command spacing (`GLUED_STYLE_RE`), figure/TikZ/SVG filtering (`lx@`, `lxSVG`, `\pgf`), squished-text quarantine checks, and `\text{}` / `\mbox{}` / `\textit{}` / `\textbf{}` / `\textrm{}` whitespace/font cleanup directly in the downloader.
   - Fixed escaped-brace depth counting (`\{`, `\}`) in `strip_font_commands` (closes 2026-11-21 open item).
@@ -197,7 +212,9 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - Fixed Python `< 3.12` f-string backslash `SyntaxError`, unclosed `$` on prose-like TeX annotations, and nested `ltx_Math` double-wrapping (`$$...$$`) in `clean_math_output`.
   - Fixed whitespace loss across inline HTML tags (`el.get_text(separator="").strip()` instead of `separator="", strip=True`), multi-paragraph `ltx_proof` block merging, `[cite]` vs. punctuation spacing order, and cross-quote regex matching.
   - Excluded non-prose nodes (`Comment`, `ProcessingInstruction`, `script`, `style`) and `ltx_displaymath` from prose node replacement, handled old-style arXiv IDs containing `/` when building filenames, retried transient HTTP `429`/5xx responses with backoff instead of skipping the paper, and wrapped `requests.Session()` in a context manager.
+
 - **Lowercased math as well as prose and metadata (accepted trade-off).** Kept `.lower()` across prose, math, and metadata to save on tokenizer vocabulary and token counts, accepting the loss of case distinctions in math symbols and commands.
+
 - **Rejected rewriting `download_arxiv_text.py` in Rust.** Runtime is dominated by network latency, rate limits, and polite pacing rather than CPU HTML/regex parsing, so a Rust rewrite would not meaningfully speed up downloads while slowing down iteration on cleanup heuristics.
 
 ## 2026-12-03
@@ -205,6 +222,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **BPE retrained strictly on the train split (95%) with `NET_MERGES = 8952`; determinism re-confirmed.** `create_dataset` now returns the train and validation text separately, and `bpe()` trains on the train split only so validation papers never leak into the learned merge table.
   - **Determinism verified:** Two fresh runs after deleting `merges.bin` produced byte-identical `merges.bin` files (verified via SHA-256: `D4B07CDA9899DED78BA692CA9B10796834FF0538ECDCE8558ECE561977192939`).
   - **Kept `NET_MERGES = 8952`:** Confirmed for this retrain so smaller vocabularies (such as 2,048 or 4,096) can still be tested later by truncating `merges.bin` without retraining.
+
 - **Automatic regeneration of `train.bin` and `val.bin` when `merges.bin` is retrained.** `main()` now tracks a `retrained` boolean flag; whenever `merges.bin` is missing and gets freshly trained, `train.bin` and `val.bin` are automatically overwritten instead of skipped.
   - **Reason:** Prevents the stale-file trap where deleting `merges.bin` left old `train.bin` / `val.bin` files on disk holding mismatched token IDs.
   - **Remaining limit:** Manually swapping in a pre-built `merges.bin` or modifying the corpus without deleting `merges.bin` still does not trigger re-encoding; `create_dataset()` also still reads the corpus at startup before checking whether any `.bin` files need to be generated.
@@ -231,12 +249,13 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 
 - **Built `model.py` on PyTorch `nn.Module` primitives rather than raw tensor/CUDA kernels.**
   - **Reason:** Hand-writing raw matmul, backward passes, and memory management from scratch cannot realistically match PyTorch's C++/CUDA-optimized kernels (such as cuBLAS and fused FlashAttention-2), which require low-level GPU programming I have not learned yet. Using `nn.Module`, `nn.Linear`, and `F.scaled_dot_product_attention` lets me hand-write and understand the Transformer architecture itself while relying on hardware-optimized kernels so training actually finishes on an RTX 3050.
-- **Model architecture (`model.py`): RoPE instead of learned positional embeddings, weight-tied embeddings, and `F.scaled_dot_product_attention`.**
-  - **Positional encoding (RoPE):** Precomputes `cos` and `sin` tables (`precompute_rope`, `base = 10000.0`, requiring an even `head_dim`) and rotates `Q` and `K` in 2D dimension pairs (`apply_rope`) rather than adding a learned `(block_size, d_model)` position table.
-    - **Reason:** Encodes relative token distances directly in attention dot products via norm-preserving 2D rotations without spending extra embedding parameters, and avoids building an explicit rotation matrix by splitting the last dimension in half (`torch.chunk(..., 2, dim=-1)`).
-  - **Causal multi-head self-attention (`CasualSelfAttention`):** Uses a single fused `w_qkv` linear projection (`d_model -> 3 * d_model`, `bias=False`) split with `torch.chunk`, reshapes into `(B, n_heads, T, head_dim)`, applies RoPE to `Q` and `K`, and runs `F.scaled_dot_product_attention(q, k, v, is_causal=True)` before merging heads into `out_proj` (`bias=False`).
-    - **Reason:** One fused `3 * d_model` matmul is faster than three separate projections, and passing `is_causal=True` (with no explicit mask tensor) dispatches automatically to PyTorch's built-in FlashAttention-2 kernel on Ampere GPUs (RTX 3050) while falling back cleanly to CPU math kernels during local checks.
-  - **Weight tying (`lm_head.weight = token_embedding.weight`, `bias=False`):** Shares the `(vocab_size, d_model)` matrix between input token lookup and output logit projection.
-    - **Reason:** Saves `vocab_size * d_model` parameters (about 1.18M parameters at `vocab_size = 9,216` and `d_model = 128`), which is critical under the ~3.87M data-limited parameter budget.
-  - **Verified so far:** `precompute_rope`, `apply_rope`, and `CasualSelfAttention` forward pass verified on CUDA with dummy `(32, 128, 128)` input, returning `torch.Size([32, 128, 128])`.
-  - **Remaining in `model.py`:** `MLP` block, Transformer `Block` (pre-norm `LayerNorm` + residual connections), registering `cos`/`sin` as module buffers, and wiring the stacked blocks into `SLM.forward`.
+  
+- **Model architecture (`model.py`): RoPE, `RMSNorm`, fused QKV + SDPA, `GELU` MLP, and weight tying.**
+  - **RoPE instead of learned positional embeddings:** Encodes relative distances directly in `Q`/`K` dot products without spending extra embedding parameters.
+  - **`nn.RMSNorm` instead of `nn.LayerNorm` (Pre-Norm):** Drops mean-centering and bias parameters (modest ~2–5% speed gain at `d_model = 256` with simpler normalization).
+  - **Fused `w_qkv` + `F.scaled_dot_product_attention(..., is_causal=True)`:** One `3 * d_model` matmul instead of three separate projections, and `is_causal=True` (with no explicit mask tensor) dispatches automatically to FlashAttention-2 on Ampere GPUs.
+  - **Standard 4× `GELU` MLP over `SwiGLU` for v1:** Keeps the v1 feed-forward block simple (2 matrices instead of 3) before testing `SwiGLU` in later ablations.
+  - **Weight tying (`lm_head.weight = token_embedding.weight`, `bias=False`):** Saves `2,359,296` parameters (`9,216 × 256`).
+  
+- **v1 model sizing (`vocab_size = 9216`, `d_model = 256`, `n_heads = 8`, `n_layers = 6`, `block_size = 512`, `batch_size = 16`, ~7.08M parameters).**
+  - **Why ~10.9 tokens/param instead of strict 20 tokens/param:** Chinchilla's 20:1 ratio optimizes for compute-limited training on massive datasets, whereas this corpus is fixed at `19.35M` tokens. In a data-limited regime, multi-epoch training (up to ~4 epochs) with `Dropout(0.1)` and a wider `d_model = 256` avoids starving the Transformer blocks after the fixed `9,216`-token embedding table takes its share of parameters.
