@@ -74,20 +74,25 @@ I do not own a GPU for my primary development environment. Real training and ben
 - ✅ **Batching** (`dataset_reader.py`): memory-maps `tokenizer_core/train.bin` and `tokenizer_core/val.bin` as little-endian `uint16` (`<u2`), samples `batch_size` random starting offsets via `torch.randint`, builds `(x, y)` pairs of shape `(batch_size, block_size)` (with `y` shifted by one token and cast to `int64`), and moves them to the active device (`cuda` or `cpu`). Running the file directly is only a sanity check.
 
 - ✅ **Model** (`model.py`): decoder-only Transformer (~7.08M parameters at v1 dimensions: `vocab_size = 9216`, `d_model = 256`, `n_heads = 8`, `n_layers = 6`, `block_size = 512`) built on PyTorch `nn.Module` primitives rather than custom raw tensor/CUDA kernels.
-  - **Architecture:** Rotary Position Embeddings (`precompute_rope`, `apply_rope` registered as module buffers), Pre-Norm `nn.RMSNorm`, causal multi-head self-attention (`CasualSelfAttention` with fused `w_qkv` projection and `F.scaled_dot_product_attention(..., is_causal=True)` dispatching automatically to FlashAttention-2 on Ampere GPUs), 4× `GELU` `MLP`, `Dropout(0.1)` across embeddings/attention/MLP, and weight-tied `token_embedding` / `lm_head` layers (`bias=False`).
+  - **Architecture:** Explicit GPT/LLaMA weight initialization (`_init_weights` with $\mathcal{N}(0, 0.02)$ on `nn.Linear` and `nn.Embedding`), Rotary Position Embeddings (`precompute_rope`, `apply_rope` registered as module buffers), Pre-Norm `nn.RMSNorm`, causal multi-head self-attention (`CasualSelfAttention` with fused `w_qkv` projection and `F.scaled_dot_product_attention(..., is_causal=True)` dispatching automatically to FlashAttention-2 on Ampere GPUs), 4× `GELU` `MLP`, `Dropout(0.1)` across embeddings/attention/MLP, and weight-tied `token_embedding` / `lm_head` layers (`bias=False`).
   - **Verified:** End-to-end forward pass verified on CUDA using `get_batch("train", batch_size=16, block_size=512)`, producing logits of shape `torch.Size([16, 512, 9216])`.
 
-- ⏳ **Next: training loop (`train.py`) & inference (`inference.py`).** Not started:
-  1. **Training loop (`train.py`):** bf16 autocast, AdamW with decoupled weight decay, linear warmup + cosine learning-rate decay, gradient accumulation/clipping, periodic loss on `val.bin`, and checkpointing. Compare runs by bits per byte (loss in nats / ln 2 / bytes per token), not loss per token, so different vocabulary sizes stay comparable.
-  2. **Inference with KV-cache (`inference.py`):** Autoregressive text generation caching past key (`K`) and value (`V`) tensors per layer across decoding steps (with RoPE applied at each token's exact position offset) so each newly generated token computes attention in $O(T)$ instead of recomputing the entire prefix in $O(T^2)$, paired with temperature / top-$k$ / top-$p$ sampling and `<|endoftext|>` stop detection.
-  3. **Post-v1 roadmap (corpus scaling & specialization matching):**
+- ✅ **Training loop** (`train.py`):
+  - **Optimization & precision:** `AdamW` with decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales; `fused=True` on CUDA), `bf16` autocast, 4-step gradient accumulation (`batch_size = 16`, `grad_accum_steps = 4` → `32,768` tokens/step across `2,400` steps, ~4 epochs), and global gradient norm clipping at `1.0`.
+  - **Schedule & evaluation:** Linear warmup (`100` steps) + cosine decay (`6e-4` -> `6e-5`), periodic validation (`eval_interval = 200`, `eval_iters = 20`) reporting bits per byte (`val_bpb`) from exact disk-derived `bytes_per_token`, and automatic best-checkpoint saving (`checkpoints/best_model.pt`, ignored in `.gitignore`).
+  - **Verified (CPU smoke test):** 2-step CPU smoke test (`block_size = 64`, `batch_size = 2`, `grad_accum_steps = 2`, `eval_iters = 2`) verified end-to-end training, evaluation, and checkpointing—step `0` logged **train loss `9.16`**, **val loss `9.17`**, and **val BPB `4.07`** (matching $\ln(9216) \approx 9.13$), followed by step `1` at **train loss `9.20`**, **val loss `9.22`**, and **val BPB `4.10`**. Full `2,400`-step training run is ready for the RTX 3050 GPU.
+  - **Remaining polish:** Add `time.perf_counter()` throughput logging (`tokens/sec`) to measure the GPU efficiency factor for `sizer_core`, move the final `step == max_steps` evaluation outside the training loop so the last optimizer step is evaluated and saved, and store model hyperparameters (`config`) inside `checkpoints/best_model.pt` for `inference.py`.
+
+- ⏳ **Next: inference (`inference.py`).** Not started:
+  1. **Inference with KV-cache (`inference.py`, v1):** Autoregressive text generation loading `checkpoints/best_model.pt` and caching past key (`K`) and value (`V`) tensors per layer across decoding steps (with RoPE applied at each token's exact position offset) so each newly generated token computes attention in $O(T)$ instead of recomputing the entire prefix in $O(T^2)$, paired with temperature / top-$k$ / top-$p$ sampling and `<|endoftext|>` stop detection.
+  2. **Post-v1 roadmap (corpus scaling & specialization matching):**
      - **Corpus scaling:** Expand the dataset from ~20M toward 100M tokens (settling paper licensing and adding an end-of-run summary / repeated-error stop in `download_arxiv_text.py`) or adding another data source to unlock larger models up to the ~60M-parameter compute limit.
      - **Dataset specialization matching:** Automatically route or match a user's target domain topic to a curated dataset/corpus slice so the pipeline generalizes beyond the hardcoded v1 neural-networks arXiv corpus.
 
 
 ## Measuring the efficiency factor
 
-The factor answers: "of the speed a pure matmul benchmark reaches, how much do I keep in real training?" Once the training loop exists, measure it: tokens per second x 6 x parameters (about 8 x with gradient checkpointing) gives achieved FLOPs per second; divide by the benchmark TFLOPS (same precision and same power state). Run long enough for thermal throttling to show, then put the result in `sizer_core/src/main.rs`.
+The factor answers: "of the speed a pure matmul benchmark reaches, how much do I keep in real training?" Now that `train.py` is built, measure it during a GPU training run (by timing steps to get tokens per second): tokens per second x 6 x parameters (about 8 x with gradient checkpointing) gives achieved FLOPs per second; divide by the benchmark TFLOPS (same precision and same power state). Run long enough for thermal throttling to show, then put the result in `sizer_core/src/main.rs`.
 
 ## Setup
 
@@ -121,7 +126,7 @@ From the project root:
 ```bash
 python download_arxiv_text.py     # downloads and cleans arXiv papers (needs internet)
 python architecture.py            # hardware detection, benchmark, token count and sizing
-python model.py                   # calls dataset_reader.py and sanity-checks the full model forward pass
+python train.py                   # trains the SLM using dataset_reader.py and model.py (optional check: python model.py)
 ```
 
 The tokenizer runs on its own from inside its folder. One `cargo run --release` does everything in order, skipping any step whose output already exists: it trains BPE on the train split and writes `merges.bin`, loads and checks it, then encodes the papers into `train.bin` and `val.bin` and prints the token counts. **Delete `merges.bin` whenever the dataset, the special-token list, or `NET_MERGES` changes** (this automatically regenerates `train.bin` and `val.bin` as well), otherwise the run only loads the existing files:

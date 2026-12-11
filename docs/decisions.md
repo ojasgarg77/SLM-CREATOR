@@ -259,3 +259,17 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   
 - **v1 model sizing (`vocab_size = 9216`, `d_model = 256`, `n_heads = 8`, `n_layers = 6`, `block_size = 512`, `batch_size = 16`, ~7.08M parameters).**
   - **Why ~10.9 tokens/param instead of strict 20 tokens/param:** Chinchilla's 20:1 ratio optimizes for compute-limited training on massive datasets, whereas this corpus is fixed at `19.35M` tokens. In a data-limited regime, multi-epoch training (up to ~4 epochs) with `Dropout(0.1)` and a wider `d_model = 256` avoids starving the Transformer blocks after the fixed `9,216`-token embedding table takes its share of parameters.
+
+## 2026-12-11
+
+- **Explicit GPT/LLaMA weight initialization (`std = 0.02`) in `model.py` (`_init_weights`).**
+  - **Reason:** PyTorch's default `nn.Embedding` initializes weights with $\mathcal{N}(0, 1)$, which combined with weight tying (`lm_head.weight = token_embedding.weight`) inflated initial logit standard deviations to ~16 (`√256`) and spiked step-0 cross-entropy loss to `~222`. Initializing `nn.Linear` and `nn.Embedding` weights with $\mathcal{N}(0, 0.02)$ brought step-0 loss straight down to `~9.16`, matching the theoretical random-guess baseline of $\ln(9216) \approx 9.13$.
+
+- **Training loop architecture (`train.py`): `AdamW` with decoupled weight decay, warmup + cosine LR decay, `bf16` autocast, and gradient accumulation.**
+  - **Decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales):** Prevents weight decay from shrinking 1D normalization scale parameters toward zero while regularizing embedding and linear matrices; uses `fused=True` on CUDA.
+  - **Gradient accumulation (`batch_size = 16`, `grad_accum_steps = 4` → `32,768` tokens/step across `2,400` steps):** Gives smooth ~32K-token gradient updates (~4 epochs over `19.35M` tokens) while keeping peak activation memory well within 6 GB VRAM on an RTX 3050, paired with `bf16` autocast and global gradient clipping at `1.0`.
+  - **Linear warmup (`100` steps) + cosine decay (`6e-4` -> `6e-5`):** Stabilizes early `AdamW` variance estimates before smoothly decaying the learning rate over the ~4-epoch run.
+
+- **Exact `bytes_per_token` calculation derived directly from the 5% validation split on disk (`compute_bytes_per_token`).**
+  - **Reason:** Mirrors `tokenizer_core`'s lexicographical sort + `round(len * 0.95)` split and 16-byte `<|endoftext|>\n\n\n` per-paper suffix against `val.bin` token count (`size // 2`), avoiding hardcoded compression estimates and keeping validation bits-per-byte (`val_bpb`) comparable across future vocabulary experiments.
+  - **Known limit:** Evaluates validation loss (`eval_iters = 20`) inside the loop at `step % eval_interval == 0` (`step == max_steps - 1` runs before the final optimizer step), and saves `checkpoints/best_model.pt` on best `val_loss` (ignored in `.gitignore`).
