@@ -117,6 +117,7 @@ class MLP(nn.Module):
         x=self.contraction_layer(self.activation_layer(self.expansion_layer(x)))
         return self.drop(x)
 
+
 class Block(nn.Module):
     def __init__(self,d_model,n_heads):
         super().__init__()
@@ -137,6 +138,13 @@ class Block(nn.Module):
 
 
 class SLM(nn.Module):
+    def _init_weights(self, module):
+        if isinstance(module,nn.Linear):
+            torch.nn.init.normal_(module.weight,mean=0.0,std=0.02)
+            if module.bias is not None:
+                torch.nn.init.zeros_(module.bias)
+        elif isinstance(module,nn.Embedding):
+            torch.nn.init.normal_(module.weight,mean=0.0,std=0.02)
     def __init__(self,vocab_size,d_model,block_size,n_heads,n_layers):
         super().__init__()
         # This initializes the pytorch base (torch.nn.Module)
@@ -164,6 +172,7 @@ class SLM(nn.Module):
         self.lm_head.weight=self.token_embedding.weight
         # We tie these weights together to drop memory usage and ensure a better and faster learning.(weight tying)
 
+        self.apply(self._init_weights)
     def forward(self,idx):
         # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same.
            
@@ -173,6 +182,7 @@ class SLM(nn.Module):
         x=self.ln_f(x)
         logits=self.lm_head(x)
         return logits
+
 
 if  __name__=="__main__":
 
