@@ -74,7 +74,7 @@ fn test_tokenizer_effectiveness_and_tags(){
             );
         }
 
-        let bytes_len=case_str.as_bytes().len();
+        let bytes_len=case_str.len();
         let tok_len=case_ids.len().max(1);
         println!(
             "PASS | toks={:2} | bytes={:3} | B/T={:.2} | {:?}",
@@ -92,8 +92,8 @@ fn test_tokenizer_effectiveness_and_tags(){
 
         while let Some(Ok(entry))=entries.next(){
             let path=entry.path();
-            if path.is_file() && path.extension().and_then(|s|s.to_str())==Some("txt"){
-                if let Ok(text)=fs::read_to_string(&path){
+            if path.is_file() && path.extension().and_then(|s|s.to_str())==Some("txt")
+                && let Ok(text)=fs::read_to_string(&path){
                     let paper_ids=tokenizer.encode(&text);
                     assert!(
                         paper_ids.iter().all(|&id|(id as usize)<max_vocab_id),
@@ -115,14 +115,13 @@ fn test_tokenizer_effectiveness_and_tags(){
                             path
                         );
                     }
-                    total_bytes+=text.as_bytes().len();
+                    total_bytes+=text.len();
                     total_tokens+=paper_ids.len();
                     files_checked+=1;
                     if files_checked>=100{
                         break;
                     }
                 }
-            }
         }
 
         if total_tokens>0{

@@ -273,3 +273,10 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Exact `bytes_per_token` calculation derived directly from the 5% validation split on disk (`compute_bytes_per_token`).**
   - **Reason:** Mirrors `tokenizer_core`'s lexicographical sort + `round(len * 0.95)` split and 16-byte `<|endoftext|>\n\n\n` per-paper suffix against `val.bin` token count (`size // 2`), avoiding hardcoded compression estimates and keeping validation bits-per-byte (`val_bpb`) comparable across future vocabulary experiments.
   - **Known limit:** Evaluates validation loss (`eval_iters = 20`) inside the loop at `step % eval_interval == 0` (`step == max_steps - 1` runs before the final optimizer step), and saves `checkpoints/best_model.pt` on best `val_loss` (ignored in `.gitignore`).
+
+## 2026-12-12
+
+- **Bundled `dataclasses.asdict(model_config)` inside `checkpoints/best_model.pt`.**
+  - **Reason:** Serializes architecture dimensions as a plain dictionary (avoiding custom class pickling) so `inference.py` can reconstruct `SLM(**checkpoint["config"])` without duplicating constants.
+- **Added GPU-synchronized training throughput logging (`tok_per_sec`) via `time.perf_counter()`.**
+  - **Reason:** Calls `torch.cuda.synchronize()` before stopping/restarting the timer and resets `t0` *after* `estimate_loss` and `torch.save` finish so validation and disk I/O do not skew training tokens/sec when measuring the hardware efficiency factor for `sizer_core`.

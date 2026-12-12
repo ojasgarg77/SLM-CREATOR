@@ -78,10 +78,9 @@ I do not own a GPU for my primary development environment. Real training and ben
   - **Verified:** End-to-end forward pass verified on CUDA using `get_batch("train", batch_size=16, block_size=512)`, producing logits of shape `torch.Size([16, 512, 9216])`.
 
 - ✅ **Training loop** (`train.py`):
-  - **Optimization & precision:** `AdamW` with decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales; `fused=True` on CUDA), `bf16` autocast, 4-step gradient accumulation (`batch_size = 16`, `grad_accum_steps = 4` → `32,768` tokens/step across `2,400` steps, ~4 epochs), and global gradient norm clipping at `1.0`.
-  - **Schedule & evaluation:** Linear warmup (`100` steps) + cosine decay (`6e-4` -> `6e-5`), periodic validation (`eval_interval = 200`, `eval_iters = 20`) reporting bits per byte (`val_bpb`) from exact disk-derived `bytes_per_token`, and automatic best-checkpoint saving (`checkpoints/best_model.pt`, ignored in `.gitignore`).
-  - **Verified (CPU smoke test):** 2-step CPU smoke test (`block_size = 64`, `batch_size = 2`, `grad_accum_steps = 2`, `eval_iters = 2`) verified end-to-end training, evaluation, and checkpointing—step `0` logged **train loss `9.16`**, **val loss `9.17`**, and **val BPB `4.07`** (matching $\ln(9216) \approx 9.13$), followed by step `1` at **train loss `9.20`**, **val loss `9.22`**, and **val BPB `4.10`**. Full `2,400`-step training run is ready for the RTX 3050 GPU.
-  - **Remaining polish:** Add `time.perf_counter()` throughput logging (`tokens/sec`) to measure the GPU efficiency factor for `sizer_core`, move the final `step == max_steps` evaluation outside the training loop so the last optimizer step is evaluated and saved, and store model hyperparameters (`config`) inside `checkpoints/best_model.pt` for `inference.py`.
+  - **Configuration & precision:** Hyperparameters structured via `@dataclass` (`ModelConfig` and `TrainConfig`); `AdamW` with decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales; `fused=True` on CUDA), `bf16` autocast, 4-step gradient accumulation (`batch_size = 16`, `grad_accum_steps = 4` → `32,768` tokens/step across `2,400` steps, ~4 epochs), and global gradient norm clipping at `1.0`.
+  - **Schedule, evaluation & checkpointing:** Linear warmup (`100` steps) + cosine decay (`6e-4` -> `6e-5`), periodic validation (`eval_interval = 200`, `eval_iters = 20`) plus a final post-loop evaluation (`step == max_steps`) reporting bits per byte (`val_bpb`) from exact disk-derived `bytes_per_token`, GPU-synchronized `time.perf_counter()` throughput logging (`tokens/sec`), and automatic best-checkpoint saving (`checkpoints/best_model.pt` with bundled `asdict(model_config)` metadata, ignored in `.gitignore`).
+  - **Verified (CPU smoke test):** 2-step CPU smoke test (`ModelConfig(block_size=64)`, `TrainConfig(batch_size=2, grad_accum_steps=2, max_steps=2, eval_interval=1, eval_iters=2)`) verified end-to-end training, post-loop evaluation, throughput logging, and checkpointing—step `0` logged **train loss `9.16`**, **val loss `9.17`**, and **val BPB `4.07`** (matching $\ln(9216) \approx 9.13$), step `1` logged **train loss `9.20`**, **val loss `9.22`**, **val BPB `4.10`**, and **`760.1` tokens/sec**, and post-loop step `2` logged **train loss `9.20`**, **val loss `9.16`**, **val BPB `4.07`**, and **`662.6` tokens/sec**. Full `2,400`-step training run is ready for the RTX 3050 GPU.
 
 - ⏳ **Next: inference (`inference.py`).** Not started:
   1. **Inference with KV-cache (`inference.py`, v1):** Autoregressive text generation loading `checkpoints/best_model.pt` and caching past key (`K`) and value (`V`) tensors per layer across decoding steps (with RoPE applied at each token's exact position offset) so each newly generated token computes attention in $O(T)$ instead of recomputing the entire prefix in $O(T^2)$, paired with temperature / top-$k$ / top-$p$ sampling and `<|endoftext|>` stop detection.
@@ -92,7 +91,7 @@ I do not own a GPU for my primary development environment. Real training and ben
 
 ## Measuring the efficiency factor
 
-The factor answers: "of the speed a pure matmul benchmark reaches, how much do I keep in real training?" Now that `train.py` is built, measure it during a GPU training run (by timing steps to get tokens per second): tokens per second x 6 x parameters (about 8 x with gradient checkpointing) gives achieved FLOPs per second; divide by the benchmark TFLOPS (same precision and same power state). Run long enough for thermal throttling to show, then put the result in `sizer_core/src/main.rs`.
+The factor answers: "of the speed a pure matmul benchmark reaches, how much do I keep in real training?" Now that `train.py` logs training `tokens/sec` directly, measure it during a GPU training run: tokens per second x 6 x parameters (about 8 x with gradient checkpointing) gives achieved FLOPs per second; divide by the benchmark TFLOPS (same precision and same power state). Run long enough for thermal throttling to show, then put the result in `sizer_core/src/main.rs`.
 
 ## Setup
 
@@ -116,6 +115,8 @@ cargo build --release
 cd ../tokenizer_core
 cargo build --release     # needs the regex, indexmap and rayon crates (downloaded on first build)
 ```
+
+All Rust files across both `sizer_core` and `tokenizer_core` have been linted with `cargo clippy --all-targets` and re-verified (`cargo test --release -- --nocapture`, **3/3 passing** with identical outputs).
 
 The `dataset/` folder is not in the repository (it is in `.gitignore`: large files, unchecked copyright). It contains `arxiv_texts/` (and `arxiv_texts_quarantine/`), created by `download_arxiv_text.py`. `merges.bin`, `train.bin` and `val.bin` are generated output and are not committed either.
 
@@ -143,7 +144,7 @@ cd tokenizer_core
 cargo test --release -- --nocapture
 ```
 
-`architecture.py` and `model.py` (via `dataset_reader.py`) read the `.bin` files from `tokenizer_core/`, so run the tokenizer step before them.
+`architecture.py` and `train.py` (via `dataset_reader.py`) read the `.bin` files from `tokenizer_core/`, so run the tokenizer step before them.
 
 ## Requirements
 

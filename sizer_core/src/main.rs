@@ -51,8 +51,8 @@ fn params_from_vram()->u64{
     };
     let mut vram_bytes=vram_compute*MIB_TO_BYTES;
     vram_bytes=(90u64*vram_bytes)/100u64;
-    let vram_params=vram_bytes/BYTES_PER_PARAM;
-    vram_params
+    
+    vram_bytes/BYTES_PER_PARAM
 }
 
 fn params_from_time()->f64{
@@ -74,8 +74,8 @@ fn params_from_time()->f64{
     }; 
     let total_seconds=time_compute*3600.0;
     let total_flops=tflops_compute*1_000_000_000_000.0*total_seconds*TFLOPS_EFFICIENCY_FACTOR;
-    let time_params=(total_flops/120.0).sqrt();
-    time_params
+    
+    (total_flops/120.0).sqrt()
 }
 // In deep learning a transformer model requires 6 flops per param for every token.
 // The formula for training=> total flops=6*model params*total no. of training tokens.
@@ -97,6 +97,6 @@ fn params_from_tokens()->u64{
             process::exit(1);         
     }
 
-    let token_params=EPOCHS*tokens_compute/TOKEN_PER_PARAM;
-    token_params
+    
+    EPOCHS*tokens_compute/TOKEN_PER_PARAM
 }

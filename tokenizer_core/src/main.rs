@@ -407,7 +407,7 @@ fn create_dataset()->(String,String){
 
     let files_for_training=(file_num as f64*0.95).round() as usize;
     for path in sort_vector.iter().take(files_for_training){
-        let contents=fs::read_to_string(&path)
+        let contents=fs::read_to_string(path)
         .unwrap_or_else(|_| panic!("FAILED TO READ FILES{:?}",path));
 
         dataset_contents.push_str(&contents);
@@ -415,7 +415,7 @@ fn create_dataset()->(String,String){
         }
 
     for path in sort_vector.iter().skip(files_for_training){
-        let contents=fs::read_to_string(&path)
+        let contents=fs::read_to_string(path)
         .unwrap_or_else(|_| panic!("FAILED TO READ FILES{:?}",path));
 
         test_contents.push_str(&contents);
