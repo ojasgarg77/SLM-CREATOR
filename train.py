@@ -2,10 +2,38 @@ import math
 import os
 import torch
 import torch.nn.functional as F
+import time
+from dataclasses import dataclass, asdict
 
 from dataset_reader import get_batch
 from model import SLM
 from pathlib import Path
+
+@dataclass 
+class ModelConfig:
+    vocab_size:int=9216
+    d_model:int=256
+    block_size:int=512
+    n_heads:int=8
+    n_layers:int = 6
+
+
+@dataclass
+class TrainConfig:
+    batch_size:int=16
+    grad_accum_steps:int=4
+    max_steps:int=2400
+    max_learning_rate:int=6e-4
+    min_learning_rate:int=max_learning_rate/10
+    warmup_steps:int=100
+    eval_interval:int=200
+    eval_iters:int=20
+    weight_decay:float=0.1
+
+
+def synchronize_gpu(device):
+    if device=="cuda":
+        torch.cuda.synchronize()
 
 
 def configure_optimizer(model,weight_decay,learning_rate,device):
@@ -51,36 +79,101 @@ def estimate_loss(model,eval_iters,batch_size,block_size,device):
     return out
 
 
-def train(model,optimizer,max_steps,grad_accum_steps,warmup_steps,max_learning_rate,min_learning_rate,eval_interval,eval_iters,batch_size,block_size,device,bytes_per_token):
+def train(model,optimizer,model_config,train_config,device,bytes_per_token):
     os.makedirs("checkpoints",exist_ok=True)
     best_val_loss=float("inf")
 
     model.train()
     optimizer.zero_grad(set_to_none=True)
+    
+    tokens_per_step=train_config.batch_size*model_config.block_size*train_config.grad_accum_steps
 
-    for step in range(max_steps):
-        learning_rate=get_learning_rate(step,warmup_steps,max_steps,max_learning_rate,min_learning_rate)
+    synchronize_gpu(device)
+
+    t0=time.perf_counter()
+
+    for step in range(train_config.max_steps):
+        learning_rate=get_learning_rate(step,
+            train_config.warmup_steps,
+            train_config.max_steps,
+            train_config.max_learning_rate,
+            train_config.min_learning_rate
+            )
+            
         for param_group in optimizer.param_groups:param_group["lr"]=learning_rate
 
-        if step%eval_interval==0:
-            losses=estimate_loss(model,eval_iters,batch_size,block_size,device)
+        if step%train_config.eval_interval==0:
+
+            if step==0:
+                tok_per_sec=0
+            
+            if step>0:
+                synchronize_gpu(device) 
+                time_elapsed=time.perf_counter()-t0
+                tok_per_sec=(train_config.eval_interval*tokens_per_step)/time_elapsed            
+
+            losses=estimate_loss(model,
+                train_config.eval_iters,
+                train_config.batch_size,
+                model_config.block_size,
+                device
+                    )
+
             val_bpb=losses["val"]/math.log(2)/bytes_per_token
 
-            print(step,losses["train"],losses["val"],val_bpb,learning_rate)
+            print(tok_per_sec,step,losses["train"],losses["val"],val_bpb,learning_rate)
             if losses["val"]<best_val_loss:
                 best_val_loss=losses["val"]
-                torch.save({"model":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"val_loss":best_val_loss},"checkpoints/best_model.pt")
+                torch.save({"config":asdict(model_config),
+                "model":model.state_dict(),
+                "optimizer":optimizer.state_dict(),
+                "step":step,
+                "val_loss":best_val_loss},
                 
-        for micro_step in range(grad_accum_steps):
-                x,y=get_batch("train",batch_size=batch_size,block_size=block_size,device=device)
+                "checkpoints/best_model.pt"
+                    )
+        
+            synchronize_gpu(device)
+            t0=time.perf_counter()
+                
+        for micro_step in range(train_config.grad_accum_steps):
+                x,y=get_batch("train",batch_size=train_config.batch_size,
+                    block_size=model_config.block_size,
+                    device=device
+                        )
                 with torch.amp.autocast(device_type=device,dtype=torch.bfloat16,enabled=(device=="cuda")):
                     logits=model(x)
-                    loss=F.cross_entropy(logits.view(-1,logits.size(-1)),y.view(-1))/grad_accum_steps
+                    loss=F.cross_entropy(logits.view(-1,logits.size(-1)),y.view(-1))/train_config.grad_accum_steps
                 loss.backward()
         
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
+
+    synchronize_gpu(device)
+    time_elapsed=time.perf_counter()-t0
+    final_steps=train_config.max_steps%train_config.eval_interval or train_config.eval_interval
+    tok_per_sec=(final_steps*tokens_per_step)/time_elapsed
+    losses=estimate_loss(model,
+            train_config.eval_iters,
+            train_config.batch_size,
+            model_config.block_size,
+            device
+                )
+
+    val_bpb=losses["val"]/math.log(2)/bytes_per_token
+    print(tok_per_sec,train_config.max_steps,losses["train"],losses["val"],val_bpb,learning_rate)
+    
+    if losses["val"]<best_val_loss:
+        best_val_loss=losses["val"]
+        torch.save({"config":asdict(model_config),
+        "model":model.state_dict(),
+        "optimizer":optimizer.state_dict(),
+        "step":train_config.max_steps,
+        "val_loss":best_val_loss},
+        
+        "checkpoints/best_model.pt"
+            )        
                     
 
 if __name__=="__main__":
@@ -89,23 +182,14 @@ if __name__=="__main__":
     if not device=="cpu":
         torch.cuda.manual_seed_all(1337)
 
-    block_size=512
-    n_heads=8
-    d_model=256
-    n_layers=6
-    batch_size=16
-    vocab_size=9216
-    grad_accum_steps=4
-    max_steps=2400
-    max_learning_rate=6e-4
-    min_learning_rate=max_learning_rate/10
-    warmup_steps=100
-    eval_interval=200
-    eval_iters=20
-    weight_decay=0.1
+    # model_config=ModelConfig()
+    # train_config=TrainConfig()
+
+    model_config = ModelConfig(block_size=64)
+    train_config = TrainConfig(batch_size=2, grad_accum_steps=2, max_steps=2, eval_interval=1, eval_iters=2)
 
 
-    model=SLM(vocab_size=vocab_size,d_model=d_model,block_size=block_size,n_heads=n_heads,n_layers=n_layers).to(device)
-    optimizer=configure_optimizer(model,weight_decay,max_learning_rate,device)
+    model=SLM(**asdict(model_config)).to(device)
+    optimizer=configure_optimizer(model,train_config.weight_decay,train_config.max_learning_rate,device)
     bytes_per_token=compute_bytes_per_token()
-    train(model,optimizer,max_steps,grad_accum_steps,warmup_steps,max_learning_rate,min_learning_rate,eval_interval,eval_iters,batch_size,block_size,device,bytes_per_token)
+    train(model,optimizer,model_config,train_config,device,bytes_per_token)

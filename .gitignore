@@ -9,8 +9,10 @@ __pycache__/
 venv
 
 dataset/
-tests.py
+checkpoints/
 tokenizer_core/merges.bin
 tokenizer_core/train.bin
 tokenizer_core/val.bin
-checkpoints/
+
+tests.py
+docs/to_do.md
