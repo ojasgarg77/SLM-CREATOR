@@ -280,3 +280,18 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - **Reason:** Serializes architecture dimensions as a plain dictionary (avoiding custom class pickling) so `inference.py` can reconstruct `SLM(**checkpoint["config"])` without duplicating constants.
 - **Added GPU-synchronized training throughput logging (`tok_per_sec`) via `time.perf_counter()`.**
   - **Reason:** Calls `torch.cuda.synchronize()` before stopping/restarting the timer and resets `t0` *after* `estimate_loss` and `torch.save` finish so validation and disk I/O do not skew training tokens/sec when measuring the hardware efficiency factor for `sizer_core`.
+
+## 2026-12-15
+
+- **Added backward-compatible KV-cache support (`kv_cache` and `start_pos`) to `model.py`.**
+  - **Reason:** Avoids $O(T^2)$ redundant key/value recomputation during autoregressive decoding by caching per-layer `(k, v)` tensors and slicing RoPE `cos`/`sin` at `start_pos`, while keeping `kv_cache=None` as the default so `train.py` runs unchanged.
+- **Split inference into `inference.py` (core engine) and `generate.py` (user-facing CLI runner).**
+  - **Reason:** Keeps reusable model loading, tokenization, sampling, and streaming generation decoupled from terminal I/O and CLI flags so the engine can be imported cleanly into future evaluation or UI scripts.
+
+- **Tokenizer integration in `inference.py` — Open Decision (Pure Python `BPETokenizer` vs. PyO3/`maturin` Rust bindings):**
+  - **Current prototype:** Standalone Python `BPETokenizer` reading `tokenizer_core/merges.bin` via `struct` and `regex`.
+    - *Pros:* Zero build step, no Rust toolchain required at inference time, and trivial cross-platform portability (`pip install torch regex`).
+    - *Cons:* Duplicates regex/merge logic from `tokenizer_core/src/main.rs` and runs an $O(N^2)$ Python merge loop during prompt encoding.
+  - **Alternative under consideration:** Exposing `tokenizer_core::Tokenizer` directly to Python as a native extension via PyO3 and `maturin`.
+    - *Pros:* Single source of truth with zero logic duplication and native Rust encoding throughput.
+    - *Cons:* Requires compiling platform- and Python-version-specific `.pyd`/`.so` binaries and adds a Rust + `maturin` build dependency for anyone running inference.

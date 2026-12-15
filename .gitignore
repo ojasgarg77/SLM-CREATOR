@@ -9,6 +9,7 @@ __pycache__/
 venv
 
 dataset/
+
 checkpoints/
 tokenizer_core/merges.bin
 tokenizer_core/train.bin
