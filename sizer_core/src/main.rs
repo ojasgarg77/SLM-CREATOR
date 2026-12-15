@@ -1,15 +1,17 @@
 use std::{io};
 use std::process;
 
-const MIB_TO_BYTES:u64=1_048_576;
+//TO BE REVIEWED--
 const BYTES_PER_PARAM:u64=20;
 const TFLOPS_EFFICIENCY_FACTOR:f64=0.3;
-const MAX_PARAMS:f64=100_000_000.0;
 const EPOCHS:u64=4;
 const TOKEN_PER_PARAM:u64=20;
 
+const MAX_PARAMS:f64=100_000_000.0;
+const MIB_TO_BYTES:u64=1_048_576;
+
 //EPOCHS are hardcoded because study shows models train best at 4 EPOCHS only.On adding more models tend to memorize the text instead of learning.
-// and if not given enough the model tends to outputs glibberish.
+// and if not given enough the model tends to not understand things clearly rather than outputting glibberish.
 
 fn read_python_line()->String{
     let mut buf=String::new();
@@ -97,6 +99,5 @@ fn params_from_tokens()->u64{
             process::exit(1);         
     }
 
-    
     EPOCHS*tokens_compute/TOKEN_PER_PARAM
 }

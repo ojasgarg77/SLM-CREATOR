@@ -24,10 +24,10 @@ def precompute_rope(block_size,head_dim,base):
 
     return torch.cos(angles),torch.sin(angles)
 
-def apply_rope(x,cos,sin):
+def apply_rope(x,cos,sin,start_pos=0):
     t=x.shape[2]
-    cos1=cos[:t].unsqueeze(0).unsqueeze(0)
-    sin1=sin[:t].unsqueeze(0).unsqueeze(0)
+    cos1=cos[start_pos:t+start_pos].unsqueeze(0).unsqueeze(0)
+    sin1=sin[start_pos:t+start_pos].unsqueeze(0).unsqueeze(0)
     # Take only the first t rows and inserting two size 1d at index 0 turning a 2D tensor to 4D tensor
 
     x,y=torch.chunk(x,2,dim= -1)
@@ -66,7 +66,7 @@ class CasualSelfAttention(nn.Module):
         self.out_proj=nn.Linear(d_model,d_model,bias=False)
         # This creates the final output projection layer which mixes all the gathered information into a single unified matrix. 
     
-    def forward(self,x,cos,sin):
+    def forward(self,x,cos,sin,kv_cache=None,start_pos=0):
         B,T,C=x.shape
         # x has the shape B,t,d_model hence C==d_model. 
         
@@ -80,18 +80,28 @@ class CasualSelfAttention(nn.Module):
         # This lets each attention head focus on a different type of relationship in parallel. 
         # By calling .tarnspose() we swap the positions of T and n_heads. By putting n_heads before T, the GPU can compute the attention scores across all batches and all heads simultaneously.
 
-        q_tilted=apply_rope(q,cos,sin)
-        k_tilted=apply_rope(k,cos,sin)
+        q_tilted=apply_rope(q,cos,sin,start_pos)
+        k_tilted=apply_rope(k,cos,sin,start_pos)
         # This implements our RoPE mechanism.
         # v is left unrotated becuase it carries the content being forward and not the address used for matching.
 
+        if kv_cache is not None and len(kv_cache)>0:
+            k_past,v_past=kv_cache
+            k_tilted=torch.cat([k_past,k_tilted],dim=2)
+            v=torch.cat([v_past,v],dim=2)
+            
         drop_p=0.1 if self.training else 0.0
 
-        attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,is_causal=True)
+        attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,is_causal=(T>1))
         # This line is the heart of the entire program and implements casual scaled dot product attention.
         # Note- This automatically enables FlashAttention-2 or Memory-Efficient Attention.    
 
-        return self.out_proj(attention_output.transpose(2,1).contiguous().view(B,T,C))
+        out=self.out_proj(attention_output.transpose(2,1).contiguous().view(B,T,C))
+        
+        if kv_cache is not None:
+            return out,(k_tilted,v)
+        else:
+            return out
         # We swap back the position of T and n_heads so each token outputs sit side by side again. 
         # .contiguous() packs the memory cleanly so that .view(B, T, C) can concatenate all n_heads * head_dim slices back into one C = d_model vector per token.
 
@@ -128,14 +138,18 @@ class Block(nn.Module):
         self.mlp=MLP(d_model)
         self.attention=CasualSelfAttention(d_model,n_heads)
 
-    def forward(self,x,cos,sin):
+    def forward(self,x,cos,sin,kv_cache=None,start_pos=0):
+        if kv_cache is None:
+            x=x+self.attention(self.ln1(x),cos,sin)
+            
+            x=x+self.mlp(self.ln2(x))
 
-        x=x+self.attention(self.ln1(x),cos,sin)
-        
-        x=x+self.mlp(self.ln2(x))
-
-        return x
-
+            return x
+        else:
+            attn_out,new_kv=self.attention(self.ln1(x),cos,sin,kv_cache=kv_cache,start_pos=start_pos)
+            x=x+attn_out
+            x=x+self.mlp(self.ln2(x))
+            return x,new_kv
 
 class SLM(nn.Module):
     def _init_weights(self, module):
@@ -173,15 +187,36 @@ class SLM(nn.Module):
         # We tie these weights together to drop memory usage and ensure a better and faster learning.(weight tying)
 
         self.apply(self._init_weights)
-    def forward(self,idx):
-        # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same.
-           
+    def forward(self,idx,kv_caches=None,start_pos=0):
+        # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same
+        
         x=self.drop(self.token_embedding(idx))
-        for block in self.blocks:
-            x=block(x,self.cos,self.sin)
+
+        if kv_caches is None:   
+            for block in self.blocks:
+                x=block(x,self.cos,self.sin)
+            x=self.ln_f(x)
+            logits=self.lm_head(x)
+            return logits
+
+        new_kv_cache=[]
+        
+        for i,block in enumerate(self.blocks):
+            if len(kv_caches)>0:
+                layer_cache=kv_caches[i]
+            else:
+                layer_cache=()
+            x,new_kv=block(x,self.cos,self.sin,kv_cache=layer_cache,start_pos=start_pos)
+            if len(kv_caches)>0:
+                kv_cache=kv_caches[i]
+            else:
+                kv_cache=()
+            start_pos=start_pos
+            new_kv_cache.append(new_kv)
+
         x=self.ln_f(x)
-        logits=self.lm_head(x)
-        return logits
+        logits=self.lm_head(x)            
+        return logits,new_kv_cache
 
 
 if  __name__=="__main__":

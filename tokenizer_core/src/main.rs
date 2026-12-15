@@ -253,7 +253,7 @@ fn bpe(text: &str){
                     }
                 }
 
-                let merged_chunk=apply_merge(chunk, best_pair,next_token_id);
+                let merged_chunk=apply_merge(chunk,best_pair,next_token_id);
 
                 for pair in merged_chunk.windows(2){
                     adjust_pairs(&mut pair_counts,(pair[0],pair[1]),*freq as isize);

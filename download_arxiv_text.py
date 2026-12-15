@@ -276,8 +276,7 @@ def _fetch_ar5iv_html(session:requests.Session,ar5iv_url:str,clean_arxiv_id:str,
 
 def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networks'",max_results:int=30)->int:
     download_dir.mkdir(parents=True,exist_ok=True)
-    quarantine_dir=download_dir.parent/"arxiv_texts_quarantine"
-    quarantine_dir.mkdir(parents=True,exist_ok=True)
+    quarantine_dir=(download_dir.parent/"arxiv_texts_quarantine").mkdir(parents=True,exist_ok=True)
 
     client=arxiv.Client(page_size=500)
     search_query=arxiv.Search(
@@ -291,9 +290,11 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
     try:
         with requests.Session() as session:
             session.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) ResearchScript/1.0"})
+
             for paper in client.results(search_query):
                 if download_count>=max_results:
                     break
+                
                 raw_id=paper.entry_id.split("/abs/")[-1]
                 clean_arxiv_id=re.sub(r"v\d+$","",raw_id)
                 safe_id=clean_arxiv_id.replace("/","_")
