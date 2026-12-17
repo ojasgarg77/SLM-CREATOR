@@ -20,8 +20,8 @@ class ModelConfig:
 
 @dataclass
 class TrainConfig:
-    batch_size:int=16
-    grad_accum_steps:int=4
+    batch_size:int=32
+    grad_accum_steps:int=2
     max_steps:int=2400
     max_learning_rate:int=6e-4
     min_learning_rate:int=max_learning_rate/10
@@ -182,12 +182,8 @@ if __name__=="__main__":
     if not device=="cpu":
         torch.cuda.manual_seed_all(1337)
 
-    # model_config=ModelConfig()
-    # train_config=TrainConfig()
-
-    model_config = ModelConfig(block_size=64)
-    train_config = TrainConfig(batch_size=2, grad_accum_steps=2, max_steps=2, eval_interval=1, eval_iters=2)
-
+    model_config=ModelConfig()
+    train_config=TrainConfig()
 
     model=SLM(**asdict(model_config)).to(device)
     optimizer=configure_optimizer(model,train_config.weight_decay,train_config.max_learning_rate,device)

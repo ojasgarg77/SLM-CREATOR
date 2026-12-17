@@ -85,3 +85,61 @@ class BPETokenizer():
     def decode(self,ids):
         raw=b"".join(self.vocab[i] for i in ids)
         return raw.decode("utf-8",errors="replace")
+
+def load_model(checkpoint_path,device):
+    checkpoint=torch.load(checkpoint_path,map_location=device,weights_only=True)
+    model=(SLM(**checkpoint["config"]).to(device))
+    model.load_state_dict(checkpoint["model"])
+    model.eval()
+    return model,checkpoint["config"]
+
+def sample_next_token(logits,temperature=0.8,top_k=50,top_p=0.9):
+    logits=logits[:,-1,:]
+    if temperature<=0.0:
+        return torch.argmax(logits,dim=-1,keepdim=True)
+    logits=logits/temperature
+    if top_k>0:
+        top_vals,_=torch.topk(logits,min(top_k,logits.size(-1)))
+        logits=logits.masked_fill(logits<top_vals[:,-1:],float("-inf"))
+
+    if 0.0<top_p<1.0:
+        sorted_logits,sorted_indices=torch.sort(logits,descending=True)
+        cum_probs=torch.cumsum(F.softmax(sorted_logits,dim=-1),dim=-1)
+        sorted_mask=cum_probs>top_p
+        # Flags every token where the running total probability (cum_probs) exceeds the threshold (top_p).
+
+        sorted_mask[..., 1:] = sorted_mask[..., :-1].clone()
+        # Shifts the entire boolean mask one position to the right along the vocabulary dimension, .clone() is madatory as pytorch throws a runtime error if you overwrite a slice of a tensor using an overlapping slice of the same tensor in-place
+
+        sorted_mask[..., 0]=False
+        # Forces the very first element (the highest-probability token) to False -- (keep).
+
+        mask=sorted_mask.scatter(1,sorted_indices,sorted_mask)
+        logits=logits.masked_fill(mask,float("-inf"))
+
+    probs=F.softmax(logits,dim=-1)
+    return torch.multinomial(probs,num_samples=1)
+
+@torch.inference_mode()
+def generate(model,tokenizer,prompt,device,config,max_new_tokens=200,temperature=0.8,top_k=50,top_p=0.9):
+    prompt_ids=tokenizer.encode(prompt)
+    max_new_tokens=min(max_new_tokens,config["block_size"]-len(prompt_ids))
+    idx=torch.tensor([prompt_ids],dtype=torch.long,device=device) 
+    logits,kv_caches=model(idx,kv_caches=[],start_pos=0)
+
+    for step in range(max_new_tokens):
+        next_token=sample_next_token(logits,temperature=temperature,top_k=top_k,top_p=top_p)
+        token_id=next_token.item()
+
+        if token_id==tokenizer.special_to_id["<|endoftext|>"]:
+            break
+
+        yield tokenizer.decode([token_id])
+        logits,kv_caches=model(next_token,kv_caches=kv_caches,start_pos=len(prompt_ids)+step)
+
+if __name__=="__main__":
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    tokenizer=BPETokenizer("tokenizer_core/merges.bin")
+    model,config=load_model("checkpoints/best_model.pt", device)
+    for chunk in generate(model,tokenizer,"[title] ",device,config):
+        print(chunk,end="",flush=True)

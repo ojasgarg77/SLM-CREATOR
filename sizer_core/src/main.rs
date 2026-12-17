@@ -3,7 +3,7 @@ use std::process;
 
 //TO BE REVIEWED--
 const BYTES_PER_PARAM:u64=20;
-const TFLOPS_EFFICIENCY_FACTOR:f64=0.3;
+const TFLOPS_EFFICIENCY_FACTOR:f64=0.23;
 const EPOCHS:u64=4;
 const TOKEN_PER_PARAM:u64=20;
 
