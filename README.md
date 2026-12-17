@@ -8,7 +8,7 @@ The v1 target is a model hyperspecialized in **neural networks**, built for my o
 
 ## About this project
 
-This is an open-ended personal learning project (roughly a 5-6 month effort, with no fixed deadline). I am learning by building: **the entire codebase is handwritten by me**, piece by piece. AI is used as a tutor for explanations and concepts, not as a source of finished code. Design decisions and dropped ideas, with reasons, are logged in [docs/decisions.md](docs/decisions.md). Tokenizer test results are in [docs/tokenizer_tests_results.md](docs/tokenizer_tests_results.md); the test code is `tokenizer_core/src/tests.rs`.
+This is an open-ended personal learning project (roughly a 5-6 month effort, with no fixed deadline). I am learning by building: **the entire codebase is handwritten by me**, piece by piece. AI is used as a tutor for explanations and concepts, not as a source of finished code. Design decisions and dropped ideas, with reasons, are logged in [docs/decisions.md](docs/decisions.md). Tokenizer test results are in [docs/tokenizer_tests_results.md](docs/tokenizer_tests_results.md); the test code is `tokenizer_core/src/tests.rs`. Environment and GPU troubleshooting notes are in [docs/troubleshooting.md](docs/troubleshooting.md), and the v1 GPU training run report is in [docs/training_report_v1.md](docs/training_report_v1.md).
 
 I do not own a GPU for my primary development environment. Real training and benchmarking run locally on a laptop with an NVIDIA RTX 3050 (6 GB VRAM). Single-GPU NVIDIA code paths are verified, while multi-GPU selection and AMD GPU paths (`amd-smi`, `rocm-smi`) rely on community hardware testing.
 
@@ -79,14 +79,14 @@ I do not own a GPU for my primary development environment. Real training and ben
 
 
 - ✅ **Training loop** (`train.py`):
-  - **Configuration & precision:** Hyperparameters structured via `@dataclass` (`ModelConfig` and `TrainConfig`); `AdamW` with decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales; `fused=True` on CUDA), `bf16` autocast, 4-step gradient accumulation (`batch_size = 16`, `grad_accum_steps = 4` → `32,768` tokens/step across `2,400` steps, ~4 epochs), and global gradient norm clipping at `1.0`.
+  - **Configuration & precision:** Hyperparameters structured via `@dataclass` (`ModelConfig` and `TrainConfig`); `AdamW` with decoupled weight decay (`0.1` on 2D+ matrices, `0.0` on 1D `RMSNorm` scales; `fused=True` on CUDA), `bf16` autocast, 2-step gradient accumulation (`batch_size = 32`, `grad_accum_steps = 2` → `32,768` tokens/step across `2,400` steps, ~78.64M tokens total), and global gradient norm clipping at `1.0`.
   - **Schedule, evaluation & checkpointing:** Linear warmup (`100` steps) + cosine decay (`6e-4` -> `6e-5`), periodic validation (`eval_interval = 200`, `eval_iters = 20`) plus a final post-loop evaluation (`step == max_steps`) reporting bits per byte (`val_bpb`) from exact disk-derived `bytes_per_token`, GPU-synchronized `time.perf_counter()` throughput logging (`tokens/sec`), and automatic best-checkpoint saving (`checkpoints/best_model.pt` with bundled `asdict(model_config)` metadata, ignored in `.gitignore`).
-  - **Verified (CPU smoke test):** 2-step CPU smoke test (`ModelConfig(block_size=64)`, `TrainConfig(batch_size=2, grad_accum_steps=2, max_steps=2, eval_interval=1, eval_iters=2)`) verified end-to-end training, post-loop evaluation, throughput logging, and checkpointing—step `0` logged **train loss `9.16`**, **val loss `9.17`**, and **val BPB `4.07`** (matching $\ln(9216) \approx 9.13$), step `1` logged **train loss `9.20`**, **val loss `9.22`**, **val BPB `4.10`**, and **`760.1` tokens/sec**, and post-loop step `2` logged **train loss `9.20`**, **val loss `9.16`**, **val BPB `4.07`**, and **`662.6` tokens/sec**. Full `2,400`-step training run is ready for the RTX 3050 GPU.
+  - **Verified (v1 RTX 3050 GPU run):** Full `2,400`-step run (~78.64M tokens) completed in **14m 40s** at **`~89.5k` tokens/sec** (`~3.80 TFLOPS` achieved, `~0.23` real-world efficiency factor vs. the `16.6 TFLOPS` matmul benchmark), locking VRAM at `~3,300 MiB / 6,144 MiB` (`54%`) with zero thermal throttling (`54°C–61°C`). Validation loss converged from `9.20` down to **`2.5944`** (**`1.1590` BPB**) on step `2,400` and saved `checkpoints/best_model.pt`.
 
-- 🔧 **Inference (`inference.py`) — in progress:**
-  - **Current file status:** Contains the complete `BPETokenizer` class (untested against `merges.bin` yet) and imports `SLM` from `model.py` (`[source: 2]`). The checkpoint loader, sampler, generation loop, and CLI entry point are not written yet, so `inference.py` cannot generate text until those functions are added and a GPU training run produces `checkpoints/best_model.pt`.
-  - **Tokenizer (`BPETokenizer`, implemented):** Standalone Python byte-level BPE tokenizer reading `tokenizer_core/merges.bin` via `struct.iter_unpack("<HHH", ...)` with a 6-byte alignment check (`[source: 2]`). Reconstructs the byte vocabulary (`0..255` raw bytes, `256..263` `SPECIAL_TOKENS`, `264..` learned merges), splits prompts via `SPECIAL_REGEX` and Unicode `regex` (`CLEAN_TEXT_WAY`), replays earliest-learned merge pairs (`best_id`), and decodes IDs back to strings with UTF-8 replacement fallback (`errors="replace"`) (`[source: 2]`). PyO3/`maturin` Rust bindings remain under consideration as an alternative (see [docs/decisions.md](docs/decisions.md), 2026-12-15).
-  - **Remaining to implement:** `load_model` (reconstructing `SLM(**checkpoint["config"])` from `checkpoints/best_model.pt` and calling `.eval()`), `sample_next_token` (temperature scaling, top-$k$, and top-$p$ nucleus sampling), KV-cached streaming `generate` (`@torch.inference_mode()` with `<|endoftext|>` ID `257` stop detection), and a user-facing CLI runner once generation works.
+- ✅ **Inference (`inference.py`)**:
+  - **Core engine implemented & verified:** Includes standalone Python `BPETokenizer` (reading `tokenizer_core/merges.bin` via `struct.iter_unpack("<HHH", ...)` and Unicode `regex`, keeping PyO3/`maturin` Rust bindings open for future evaluation; see [docs/decisions.md](docs/decisions.md), 2026-12-15), `load_model` (reconstructing `SLM(**checkpoint["config"])` from `checkpoints/best_model.pt` in `.eval()` mode), `sample_next_token` (temperature scaling, top-$k$, and top-$p$ nucleus sampling), and KV-cached streaming `generate` (`@torch.inference_mode()` with `<|endoftext|>` ID `257` stop detection and `block_size` clamping).
+  - **Verified:** End-to-end streaming generation tested on `checkpoints/best_model.pt`, producing coherent arXiv math/ML prose and LaTeX notation (`docs/samples.md` planned for sample outputs; user-facing CLI runner `generate.py` up next).
+
 
 - **Post-v1 roadmap (corpus scaling & specialization matching):**
     - **Corpus scaling:** Continue expanding the dataset toward 100M tokens (settling paper licensing and adding an end-of-run summary / repeated-error stop in `download_arxiv_text.py`) to unlock larger models up to the ~60M-parameter compute limit.
@@ -103,11 +103,12 @@ The factor answers: "of the speed a pure matmul benchmark reaches, how much do I
 python -m venv .venv
 .venv\Scripts\activate   # Windows
 pip install -r requirements.txt
+uv pip install torch --torch-backend=auto
 ```
 
 VS Code / Cursor users: a `.vscode/settings.json` is included in the repository so new integrated terminals automatically activate `.venv` once created.
 
-`requirements.txt` has `torch`, `regex`, `arxiv`, `requests` and `beautifulsoup4`. NumPy is also needed by `dataset_reader.py` (it normally comes with `torch`). The right PyTorch build depends on your hardware, so use the selector on the PyTorch website if the default `pip install torch` does not match. (`architecture.py` only imports torch after a dedicated GPU is detected, so hardware scanning works even before PyTorch is installed.)
+`requirements.txt` has `uv`, `regex`, `arxiv`, `requests` and `beautifulsoup4`. NumPy is also needed by `dataset_reader.py` (it normally comes with `torch`). On Windows, installing `torch` via `uv` with `--torch-backend=auto` ensures CUDA wheels are selected automatically instead of PyPI's CPU-only default build. (`architecture.py` only imports torch after a dedicated GPU is detected, so hardware scanning works even before PyTorch is installed.)
 
 ## Building the Rust programs
 
@@ -122,7 +123,7 @@ cargo build --release     # needs the regex, indexmap and rayon crates (download
 
 All Rust files across both `sizer_core` and `tokenizer_core` have been linted with `cargo clippy --all-targets` and re-verified (`cargo test --release -- --nocapture`, **3/3 passing** with identical outputs).
 
-The `dataset/` folder is not in the repository (it is in `.gitignore`: large files, unchecked copyright). It contains `arxiv_texts/` (and `arxiv_texts_quarantine/`), created by `download_arxiv_text.py`. `merges.bin`, `train.bin` and `val.bin` are generated output and are not committed either.
+Downloaded papers are not committed to the repository (large files, unchecked copyright). An empty `dataset/arxiv_texts/` directory is tracked in Git via an internal `.gitignore` (`*` + `!.gitignore`) so `download_arxiv_text.py` works immediately on a fresh clone without manual `mkdir`, while downstream scripts (`tokenizer_core`, `dataset_reader.py`) filter strictly for `.txt` files and ignore `.gitignore`. `dataset/arxiv_texts_quarantine/`, `merges.bin`, `train.bin`, and `val.bin` are generated locally and ignored by Git.
 
 ## Running
 

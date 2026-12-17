@@ -295,3 +295,12 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - **Alternative under consideration:** Exposing `tokenizer_core::Tokenizer` directly to Python as a native extension via PyO3 and `maturin`.
     - *Pros:* Single source of truth with zero logic duplication and native Rust encoding throughput.
     - *Cons:* Requires compiling platform- and Python-version-specific `.pyd`/`.so` binaries and adds a Rust + `maturin` build dependency for anyone running inference.
+
+## 2026-12-17
+
+- **Tuned `TrainConfig` micro-batching to `batch_size = 32` with `grad_accum_steps = 2` for the v1 RTX 3050 run.**
+  - **Reason:** Doubles per-microbatch GPU utilization (~3.3 GB / 6 GB VRAM, 98–100% compute, ~89.5k tokens/sec) while preserving the exact `64`-sequence (`32,768`-token) effective batch size and `2,400`-step schedule.
+- **Tracked an empty `dataset/arxiv_texts/` directory in Git via an internal `.gitignore` (`*` + `!.gitignore`) rather than ignoring the folder itself.**
+  - **Reason:** Git does not track empty directories; keeping a `.gitignore` inside `dataset/arxiv_texts/` ensures fresh clones already have the expected folder layout without requiring `mkdir`, while all downstream scripts (`tokenizer_core`, `dataset_reader.py`) filter strictly for `.txt` files and safely ignore `.gitignore`.
+- **Switched Windows dependency management to `uv --torch-backend=auto` and Rust compilation to `stable-x86_64-pc-windows-gnu`.**
+  - **Reason:** Prevents PyPI from defaulting to CPU-only PyTorch wheels on Windows and avoids installing the ~6 GB MSVC Build Tools (`link.exe`) by using Rust's self-contained GNU linker.

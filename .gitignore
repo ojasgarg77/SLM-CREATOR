@@ -8,7 +8,7 @@ __pycache__/
 **/target/
 venv
 
-dataset/
+dataset/arxiv_texts_quarantine
 
 checkpoints/
 tokenizer_core/merges.bin
