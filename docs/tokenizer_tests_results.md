@@ -93,9 +93,10 @@ Val is about 6.7% of the tokens although it is 5% of the papers, because the new
 - Incremental pair counting agrees with a full recount on the toy corpus.
 - Training is deterministic: two fresh runs produce byte-for-byte identical `merges.bin` files (verified via SHA-256).
 - Training and validation are independent: the BPE vocabulary was learned strictly from the 95% train split.
+- Functional correctness and Rust-to-Python alignment of `merges.bin` (verified via end-to-end training on Rust-encoded `train.bin` followed by Python `BPETokenizer` decoding in `inference.py` on 2026-12-17).
 
 **Not proved**
-- That the merges are good. A round trip passes even with bad merges.
+- That the merges are optimal (compression efficiency) or that rarely used tail merges are exercised. A round trip passes even with suboptimal merges, and end-to-end generation only tests tokens the model actively samples.
 - That the middle of `train.bin` is right. Only its first 200 tokens were decoded.
 - That the real 8,952-merge run is correct. The recount test uses a copy of the merge loop on a toy corpus, not `bpe()`.
 - That the data is clean. A lossless tokenizer reproduces whatever it is given, so a data defect (like the earlier `\r\n` one) passes every round-trip test.

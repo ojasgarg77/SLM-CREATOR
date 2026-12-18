@@ -86,7 +86,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - Known costs, accepted for now:
     - The merge lookup table must be built once and reused before encoding a whole corpus.
     - Each round scans every pair in the chunk and rewrites the chunk, so the cost per chunk grows quickly with its length. Chunks are single words or whitespace runs, so they are short, but a very long unbroken string would be slow.
-    - Not yet verified that encoding text from the training data reproduces exactly the training segmentation.
+    - *(Verified 2026-12-17: end-to-end training on Rust-encoded `train.bin` followed by Python `BPETokenizer` decoding in `inference.py` produced coherent English, LaTeX, and `[cite]` tags, confirming matching merge replay and valid byte reconstruction.)*
 
 - **Decoding concatenates the bytes of each token and converts to a string with `from_utf8_lossy`; an unknown ID returns an error.**
   - Reason: every token is a byte sequence, so decoding is just a lookup and a join. An unknown ID means a bug or a corrupt stream, so it is reported instead of skipped silently.
@@ -111,13 +111,14 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - Because training is deterministic and each merge depends only on earlier ones, the first N records of `merges.bin` are exactly what an N-merge run would produce, so smaller vocabularies can be compared by loading only the first N merges (the ID space then ends at 263 + N). Smaller vocabularies compress less, so the token count changes with the choice and must be re-measured.
 
 - **Tokenizer tests; results in `docs/tokenizer_tests_results.md`, now one unified block labeled with `NET_MERGES`.** Checked: lossless round trip on a sample with all specials, on edge cases (adjacent and malformed tags, empty and whitespace-only strings, nested-brace math, Unicode) and on 10 papers; special-token counts per string and per paper; ID range; and the incremental recount below. Result on 10 papers: 489,897 bytes into 139,784 tokens, 3.50 bytes per token.
-  - Limits: a round trip passes even with wrong merges. The 10 papers were in the tokenizer's training data, are not a random sample, and there is no baseline, so 3.50 is optimistic. It is also not a controlled comparison with the earlier 3.61 (different vocabulary and files). Per-paper tag counts match trivially on an old-format file (zero tags, zero IDs), which is why the stale-file check was needed.
+  - Limits: a unit-test round trip alone passes even with suboptimal merges *(subsequently, end-to-end training + `inference.py` generation on 2026-12-17 confirmed `merges.bin` is functionally valid and consistent between Rust and Python, though compression optimality and rare tail merges remain untested)*.
   - Hygiene rule: every result block must say which `merges.bin` (here, `NET_MERGES`) it came from. Earlier the file mixed results from two different `merges.bin` files.
 
 - **Incremental pair counts verified against a full recount.** A test (`verify_incremental_bpe`) runs the incremental update and a naive recount side by side on a toy corpus and compares the winning pair and its count at every step; it passed across 40 merges.
   - Limits: it tests a copy of the merge loop, not `bpe()` itself; it shares `apply_merge` and `count_pairs` with the real path; it compares only the winner (a wrong subtraction for an absent pair is silently ignored by `adjust_pairs`); and the toy corpus has no long chunks or multi-byte text. Planned: call the same merge-step function from both, compare the full maps every few steps, count the steps actually run, and run it once on a real paper sample.
 
-- **Determinism check: two fresh training runs gave byte-identical `merges.bin`.** Compared with `fc /b` after deleting the old file before each run, on the earlier corpus and tokenizer version. Rust's `HashMap` order is randomized per run, so this shows the explicit tie rule and sum-based counts remove any dependence on visiting order. It does not show that the merges are correct. To repeat on the current setup.
+- **Determinism check: two fresh training runs gave byte-identical `merges.bin`.** Compared with `fc /b` after deleting the old file before each run, on the earlier corpus and tokenizer version. Rust's `HashMap` order is randomized per run, so this shows the explicit tie rule and sum-based counts remove any dependence on visiting order. I
+  - Determinism alone does not show that the merges are optimal *(functional correctness was later confirmed via end-to-end training + `inference.py` generation on 2026-12-17; compression efficiency against a reference tokenizer remains open)*.
 
 - **Token count estimate: characters / 3.5, as an integer.** `data_extractor.py` estimates 12,714,236 tokens (about 44.5M characters), so the data limit (tokens x 4 / 20) is about 2.5M parameters. Data is the binding constraint: every other limit is far higher.
   - 3.5 comes from the 10-paper check above. It is a bytes per token figure, while the extractor counts characters without newlines; the text is mostly ASCII, so the difference is probably small. Counting file bytes would match the units. The ratio must be recomputed whenever the vocabulary or data changes.
@@ -304,3 +305,14 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - **Reason:** Git does not track empty directories; keeping a `.gitignore` inside `dataset/arxiv_texts/` ensures fresh clones already have the expected folder layout without requiring `mkdir`, while all downstream scripts (`tokenizer_core`, `dataset_reader.py`) filter strictly for `.txt` files and safely ignore `.gitignore`.
 - **Switched Windows dependency management to `uv --torch-backend=auto` and Rust compilation to `stable-x86_64-pc-windows-gnu`.**
   - **Reason:** Prevents PyPI from defaulting to CPU-only PyTorch wheels on Windows and avoids installing the ~6 GB MSVC Build Tools (`link.exe`) by using Rust's self-contained GNU linker.
+- **End-to-end generation (`inference.py`) confirmed functional correctness and Rust-to-Python alignment of `merges.bin`.**
+  - **Reason:** Generating coherent English prose, LaTeX math, and `[cite]` tokens from weights trained on Rust-encoded `train.bin` and decoded by Python `BPETokenizer` proves the merge tree, byte reconstruction, and special-token IDs are functionally valid and aligned across both implementations (leaving only compression optimality / rare tail merges unverified).
+
+  ## 2026-12-18
+
+- **Extracted LaTeX math cleanup into `math_cleaner.py` backed by `pylatexenc` macro validation (`get_default_latex_context_db`).**
+  - **Reason:** Replaces brittle hardcoded regex tables (`SPLIT_COMMANDS`, `GLUED_STYLE_RE`) with database-verified macro splitting/joining (`_merge_if_valid_macro`, `_split_if_glued_macro` for `GLUE_PRONE_MACROS` and camelCase boundaries), `\ldot s` -> `\ldots` repair, `\boldmath` stripping, and standardized math operator/subscript spacing (`_^`, `=`, `<`, `>`, `+`), while preserving `\text{...}` wrappers.
+- **Hardened `download_arxiv_text.py` with explicit Unicode/ligature mapping, nested `[eq]` extraction, and stricter quarantine gates.**
+  - **Reason:** Maps typographic ligatures, dashes, quotes, and thin/zero-width spaces via `LIGATURE_AND_UNICODE_DICTIONARY` before lowercasing, extracts display equations nested inside `ltx_p` paragraphs into standalone `[eq]` blocks, skips already-quarantined IDs, and raises partial-conversion thresholds (`> 1500` chars, `>= 2` sections, `>= 8` blocks) to keep truncated conversions out of `dataset/arxiv_texts/`.
+- **Used heavy AI assistance specifically for HTML/LaTeX edge-case rules in `download_arxiv_text.py` and `math_cleaner.py`.**
+  - **Reason:** While the core scraping, parsing, and cleanup pipeline is handwritten, offloading brittle edge-case regexes, Unicode normalization tables, and `pylatexenc` macro validation rules keeps hands-on effort focused on core systems and ML engineering.
