@@ -5,53 +5,7 @@ import requests
 from bs4 import BeautifulSoup,Comment,NavigableString,ProcessingInstruction
 import time
 import unicodedata
-
-SPLIT_COMMANDS=[
-    (r"\\long\s+rightarrow",r"\\longrightarrow"),
-    (r"\\long\s+leftarrow",r"\\longleftarrow"),
-    (r"\\long\s+Rightarrow",r"\\Longrightarrow"),
-    (r"\\long\s+Leftarrow",r"\\Longleftarrow"),
-    (r"\\long\s+leftrightarrow",r"\\longleftrightarrow"),
-    (r"\\long\s+Leftrightarrow",r"\\Longleftrightarrow"),
-    (r"\\long\s+mapsto",r"\\longmapsto"),
-    (r"\\left\s+rightarrow",r"\\leftrightarrow"),
-    (r"\\Left\s+rightarrow",r"\\Leftrightarrow"),
-    (r"\\right\s+arrow",r"\\rightarrow"),
-    (r"\\left\s+arrow",r"\\leftarrow"),
-    (r"\\Right\s+arrow",r"\\Rightarrow"),
-    (r"\\Left\s+arrow",r"\\Leftarrow"),
-    (r"\\map\s+sto",r"\\mapsto"),
-    (r"\\math\s+bb",r"\\mathbb"),
-    (r"\\math\s+cal",r"\\mathcal"),
-    (r"\\math\s+bf",r"\\mathbf"),
-    (r"\\math\s+rm",r"\\mathrm"),
-    (r"\\math\s+it",r"\\mathit"),
-    (r"\\math\s+sf",r"\\mathsf"),
-    (r"\\math\s+tt",r"\\mathtt"),
-    (r"\\math\s+frak",r"\\mathfrak"),
-    (r"\\math\s+scr",r"\\mathscr"),
-    (r"\\over\s+line",r"\\overline"),
-    (r"\\under\s+line",r"\\underline"),
-    (r"\\over\s+brace",r"\\overbrace"),
-    (r"\\under\s+brace",r"\\underbrace"),
-    (r"\\over\s+set",r"\\overset"),
-    (r"\\under\s+set",r"\\underset"),
-    (r"\\wide\s+hat",r"\\widehat"),
-    (r"\\wide\s+tilde",r"\\widetilde"),
-    (r"\\sub\s+seteq",r"\\subseteq"),
-    (r"\\sub\s+set",r"\\subset"),
-    (r"\\sup\s+seteq",r"\\supseteq"),
-    (r"\\sup\s+set",r"\\supset"),
-    (r"\\ldot\s+s",r"\\ldots"),
-    (r"\\in\s+fty",r"\\infty"),
-    (r"\\for\s+all",r"\\forall"),
-    (r"\\app\s+rox",r"\\approx"),
-    (r"\\var\s+epsilon",r"\\varepsilon"),
-    (r"\\var\s+phi",r"\\varphi"),
-    (r"\\var\s+theta",r"\\vartheta"),
-]
-
-GLUED_STYLE_RE=re.compile(r"\\(displaystyle|textstyle|scriptstyle|scriptscriptstyle|quad|qquad)(?=[a-zA-Z])")
+from math_cleaner import clean_math_whitespaces,strip_font_commands
 
 LIGATURE_AND_UNICODE_DICTIONARY={
     "\ufb00":"ff",
@@ -117,64 +71,6 @@ def clean_paper_text(text:str)->str:
         paragraphs.append(block)
     return "\n\n".join(paragraphs).strip()
 
-
-def _find_matching_brace(s:str,open_idx:int)->int:
-    depth=0
-    i=open_idx
-    while i<len(s):
-        if s[i]=="\\" and i+1<len(s) and s[i+1] in ("{","}","\\"):
-            i+=2
-            continue
-        if s[i]=="{":
-            depth+=1
-        elif s[i]=="}":
-            depth-=1
-            if depth==0:
-                return i
-        i+=1
-    return -1
-
-
-def strip_font_commands(latex:str)->str:
-    latex=re.sub(r'\\(?:un)?boldmath\b\s*','',latex)
-    txt_pat=re.compile(r'\\(text|mbox|textit|textbf|textrm)\s*\{')
-    pos=0
-    while True:
-        m=txt_pat.search(latex,pos)
-        if not m:
-            break
-        b_start=m.end()-1
-        end=_find_matching_brace(latex,b_start)
-        if end!=-1:
-            inner=latex[b_start+1:end].replace("$","").strip()
-            latex=latex[:b_start+1]+inner+latex[end:]
-            pos=b_start+len(inner)+2
-        else:
-            latex=latex[:m.start()]+latex[b_start+1:].replace("$","")
-            break
-
-    pattern=re.compile(r'\\(mathrm|mathit|mathbf|mathsf|mathtt)\s*\{')
-    while True:
-        match=pattern.search(latex)
-        if not match:
-            break
-        start,brace_start=match.start(),match.end()-1
-        end=_find_matching_brace(latex,brace_start)
-        if end!=-1:
-            latex=latex[:start]+latex[brace_start+1:end]+latex[end+1:]
-        else:
-            latex=latex[:start]+latex[brace_start+1:]
-    return latex
-
-
-def clean_math_whitespaces(latex:str)->str:
-    latex=re.sub(r"\s+"," ",latex).strip()
-    for pat,repl in SPLIT_COMMANDS:
-        latex=re.sub(pat+r"(?![a-zA-Z])",repl,latex)
-    latex=GLUED_STYLE_RE.sub(r"\\\1 ",latex)
-    return latex
-
-
 def clean_math_output(soup):
     for gfx in soup.find_all(["svg","picture"]):
         gfx.decompose()
@@ -225,7 +121,7 @@ def clean_math_output(soup):
 def normalize_metadata(text:str)->str:
     text=unicodedata.normalize("NFKC",text).lower()
     text=re.sub(r"\s+"," ",text).strip()
-    parts=re.split(r"(\$\$.*?\$\$|(?<!\\)\$(?!\$).*?(?<!\\)\$)",text,flags=re.DOTALL)
+    parts=re.split(r"(\$\$.*?\$\$|(?<!\\)\$(?!\$|\s)(?!\d+(?:[.,]\d+)*\s*\$).*?(?<!\\|\s)\$)",text,flags=re.DOTALL)
     for i in range(0,len(parts),2):
         seg=re.sub(r"\{\\(?:bf|it|rm|sf|tt)\s+([^{}]+)\}",r"\1",parts[i])
         seg=re.sub(r"\\(?:emph|textbf|textit|textrm|underline)\{([^{}]+)\}",r"\1",seg)
@@ -261,12 +157,21 @@ def process_prose_nodes(container_nodes):
 
 
 def _fetch_ar5iv_html(session:requests.Session,ar5iv_url:str,clean_arxiv_id:str,max_retries:int=3):
+    response=None
     for attempt in range(max_retries):
-        response=session.get(ar5iv_url,timeout=30)
+        try:
+            response=session.get(ar5iv_url,timeout=30)
+        except requests.RequestException as e:
+            if attempt<max_retries-1:
+                wait_s=15*(attempt+1)
+                print(f"REQUEST ERROR ({e}) ON {clean_arxiv_id}--RETRY {attempt+1}/{max_retries} IN {wait_s}s")
+                time.sleep(wait_s)
+            continue
         if response.status_code in (429,500,502,503,504):
-            wait_s=15*(attempt+1)
-            print(f"HTTP {response.status_code} ON {clean_arxiv_id}--RETRY {attempt+1}/{max_retries} IN {wait_s}s")
-            time.sleep(wait_s)
+            if attempt<max_retries-1:
+                wait_s=15*(attempt+1)
+                print(f"HTTP {response.status_code} ON {clean_arxiv_id}--RETRY {attempt+1}/{max_retries} IN {wait_s}s")
+                time.sleep(wait_s)
             continue
         if not response.encoding:
             response.encoding="utf-8"
@@ -276,7 +181,8 @@ def _fetch_ar5iv_html(session:requests.Session,ar5iv_url:str,clean_arxiv_id:str,
 
 def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networks'",max_results:int=30)->int:
     download_dir.mkdir(parents=True,exist_ok=True)
-    quarantine_dir=(download_dir.parent/"arxiv_texts_quarantine").mkdir(parents=True,exist_ok=True)
+    quarantine_dir=download_dir.parent/"arxiv_texts_quarantine"
+    quarantine_dir.mkdir(parents=True,exist_ok=True)
 
     client=arxiv.Client(page_size=500)
     search_query=arxiv.Search(
@@ -294,7 +200,7 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
             for paper in client.results(search_query):
                 if download_count>=max_results:
                     break
-                
+
                 raw_id=paper.entry_id.split("/abs/")[-1]
                 clean_arxiv_id=re.sub(r"v\d+$","",raw_id)
                 safe_id=clean_arxiv_id.replace("/","_")
@@ -321,7 +227,7 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                 try:
                     response=_fetch_ar5iv_html(session,ar5iv_url,clean_arxiv_id)
 
-                    if response.status_code==200:
+                    if response is not None and response.status_code==200:
                         soup=BeautifulSoup(response.text,"html.parser")
                         document_container=soup.find(class_="ltx_document")
                         if document_container:
@@ -359,7 +265,6 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
 
                             process_prose_nodes(document_container)
                             clean_math_output(document_container)
-
                             target_classes=[
                                 "ltx_p",
                                 "ltx_eqn_block",
@@ -385,6 +290,21 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                             last_text=None
                             for el in filtered_elements:
                                 el_classes=set(el.get("class",[]))
+                                if "ltx_p" in el_classes and not (el_classes & display_eq_classes):
+                                    nested_eqs=[
+                                        eq for eq in el.find_all(class_=list(display_eq_classes))
+                                        if not any(p in el.find_all(class_=list(display_eq_classes)) for p in eq.parents)
+                                    ]
+                                    for nested_eq in nested_eqs:
+                                        eq_text=nested_eq.get_text(separator="").strip()
+                                        nested_eq.replace_with(f"\n\n[eq] {eq_text}\n\n" if eq_text else "\n\n")
+                                    for sub_block in el.get_text(separator="").split("\n\n"):
+                                        sub_text=sub_block.strip()
+                                        if sub_text and sub_text!=last_text:
+                                            text_blocks.append(sub_text)
+                                            last_text=sub_text
+                                    continue
+
                                 sep=" " if "ltx_proof" in el_classes else ""
                                 text=el.get_text(separator=sep).strip()
                                 if not text:
@@ -405,13 +325,14 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                                     last_text=formatted_block
 
                             full_paper="\n\n".join(text_blocks)
+                            section_count=len(document_container.find_all(class_=["ltx_title_section","ltx_title_subsection","ltx_title_subsubsection"]))
                         else:
                             full_paper=""
                             text_blocks=[]
+                            section_count=0
 
                         full_paper=clean_paper_text(full_paper)
 
-                        section_count=sum(1 for b in text_blocks if b.startswith("[section]"))
                         body_no_urls=re.sub(r"https?://\S+","",full_paper)
                         quarantine_reason=None
 
@@ -419,8 +340,9 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                             quarantine_reason="figure_or_latemxl_code"
                         elif len(full_paper.strip())<=1500 or section_count<2 or len(text_blocks)<8:
                             quarantine_reason=f"partial_conversion(len={len(full_paper)},sec={section_count},blk={len(text_blocks)})"
-                        elif len(re.findall(r"\b[a-zA-Z]{25,}\b",body_no_urls))>=2 or re.search(r"\\(?:text|mbox|textit)\{([^\s}]{20,})\}",full_paper):
+                        elif len(re.findall(r"\b[a-zA-Z]{25,}\b",body_no_urls))>=2 or len(re.findall(r"\\(?:text|mbox|textit)\{([^\s}]{35,})\}",full_paper))>=2:
                             quarantine_reason="squished_text"
+
 
                         if quarantine_reason:
                             print(f"QUARANTINED ({quarantine_reason})--{paper.title}")
@@ -440,9 +362,9 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                             f"[body] {full_paper}\n\n"
                         )
 
-                        tmp_path=filepath.with_suffix(".tmp")
+                        tmp_path=filepath.parent/f"{filepath.name}.tmp"
                         with open(tmp_path,"w",encoding="utf-8",newline="\n") as f:
-                            f.write(file_content.lower())
+                            f.write(file_content)
                         tmp_path.replace(filepath)
 
                         if filepath.stat().st_size>1:
@@ -451,7 +373,8 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                         else:
                             filepath.unlink()
                     else:
-                        print(f"FAILED TO DOWNLOAD (STATUS CODE--{response.status_code})")
+                        status_info=response.status_code if response is not None else "NO_RESPONSE"
+                        print(f"FAILED TO DOWNLOAD (STATUS CODE--{status_info})")
                         if filepath.exists():
                             filepath.unlink()
 

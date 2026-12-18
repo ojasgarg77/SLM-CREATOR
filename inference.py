@@ -108,10 +108,10 @@ def sample_next_token(logits,temperature=0.8,top_k=50,top_p=0.9):
         sorted_mask=cum_probs>top_p
         # Flags every token where the running total probability (cum_probs) exceeds the threshold (top_p).
 
-        sorted_mask[..., 1:] = sorted_mask[..., :-1].clone()
+        sorted_mask[...,1:]=sorted_mask[...,:-1].clone()
         # Shifts the entire boolean mask one position to the right along the vocabulary dimension, .clone() is madatory as pytorch throws a runtime error if you overwrite a slice of a tensor using an overlapping slice of the same tensor in-place
 
-        sorted_mask[..., 0]=False
+        sorted_mask[...,0]=False
         # Forces the very first element (the highest-probability token) to False -- (keep).
 
         mask=sorted_mask.scatter(1,sorted_indices,sorted_mask)
@@ -143,3 +143,4 @@ if __name__=="__main__":
     model,config=load_model("checkpoints/best_model.pt", device)
     for chunk in generate(model,tokenizer,"[title] ",device,config):
         print(chunk,end="",flush=True)
+        
