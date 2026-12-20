@@ -207,11 +207,6 @@ class SLM(nn.Module):
             else:
                 layer_cache=()
             x,new_kv=block(x,self.cos,self.sin,kv_cache=layer_cache,start_pos=start_pos)
-            if len(kv_caches)>0:
-                kv_cache=kv_caches[i]
-            else:
-                kv_cache=()
-            start_pos=start_pos
             new_kv_cache.append(new_kv)
 
         x=self.ln_f(x)

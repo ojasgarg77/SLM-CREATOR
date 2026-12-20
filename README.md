@@ -99,11 +99,19 @@ The factor answers: "of the speed a pure matmul benchmark reaches, how much do I
 
 ## Setup
 
+**One-command setup (recommended):** creates `.venv`, installs Python dependencies and CUDA-enabled PyTorch via `uv`, and compiles both Rust crates (`sizer_core` and `tokenizer_core`) in release mode:
+
 ```bash
-python -m venv .venv
-.venv\Scripts\activate   # Windows
-pip install -r requirements.txt
-uv pip install torch --torch-backend=auto
+python bootstrap.py       # cross-platform (Windows / Linux / macOS)
+setup.bat                 # Windows wrapper (auto-calls bootstrap.py)
+./setup.sh                # Linux / macOS wrapper (auto-calls bootstrap.py)
+```
+
+Then activate your virtual environment:
+
+```bash
+.venv\Scripts\activate    # Windows
+source .venv/bin/activate # Linux / macOS
 ```
 
 VS Code / Cursor users: a `.vscode/settings.json` is included in the repository so new integrated terminals automatically activate `.venv` once created.
@@ -112,7 +120,9 @@ VS Code / Cursor users: a `.vscode/settings.json` is included in the repository 
 
 ## Building the Rust programs
 
-Requires [Rust](https://www.rust-lang.org/tools/install), a recent stable toolchain (the code uses let-chains, `as_chunks` and `is_none_or`, so roughly 1.88 or newer). Rebuild with `--release` after any Rust change, because `architecture.py` runs the release binary of `sizer_core`:
+Both crates are built automatically by `python bootstrap.py` (which also falls back to `stable-x86_64-pc-windows-gnu` on Windows if MSVC `link.exe` is missing). Requires [Rust](https://www.rust-lang.org/tools/install) 1.88 or newer (the code uses let-chains, `as_chunks`, and `is_none_or`).
+
+Only rebuild manually with `--release` after editing Rust source files, because `architecture.py` runs the release binary of `sizer_core`:
 
 ```bash
 cd sizer_core
@@ -133,6 +143,7 @@ From the project root:
 python download_arxiv_text.py     # downloads and cleans arXiv papers (needs internet)
 python architecture.py            # hardware detection, benchmark, token count and sizing
 python train.py                   # trains the SLM using dataset_reader.py and model.py (optional check: python model.py)
+python inference.py               # generates text from checkpoints/best_model.pt
 ```
 
 The tokenizer runs on its own from inside its folder. One `cargo run --release` does everything in order, skipping any step whose output already exists: it trains BPE on the train split and writes `merges.bin`, loads and checks it, then encodes the papers into `train.bin` and `val.bin` and prints the token counts. **Delete `merges.bin` whenever the dataset, the special-token list, or `NET_MERGES` changes** (this automatically regenerates `train.bin` and `val.bin` as well), otherwise the run only loads the existing files:

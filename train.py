@@ -30,6 +30,8 @@ class TrainConfig:
     eval_iters:int=20
     weight_decay:float=0.1
 
+# batch_size - how many independent text sequences to process in parallel.
+# block_size - how many tokens long each sequence is (context length).
 
 def synchronize_gpu(device):
     if device=="cuda":
