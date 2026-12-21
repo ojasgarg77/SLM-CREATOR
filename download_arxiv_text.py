@@ -15,12 +15,12 @@ LIGATURE_AND_UNICODE_DICTIONARY={
     "\ufb04":"ffl",
     "\ufb05":"st",
     "\ufb06":"st",
-    "\u0132":"ij",
+    "\u0132":"IJ",
     "\u0133":"ij",
-    "\u0152":"oe",
+    "\u0152":"OE",
     "\u0153":"oe",
     "\u00e6":"ae",
-    "\u00c6":"ae",
+    "\u00c6":"AE",
     "\u2212":"-",
     "\u2010":"-",
     "\u2011":"-",
@@ -104,11 +104,14 @@ def clean_math_output(soup):
             replaced_nodes.append(math_tag)
         else:
             fallback_text=re.sub(r"\s+"," ",math_tag.get_text(separator=" ",strip=True)).strip()
+
             if not fallback_text or "lx@" in fallback_text or "lxSVG" in fallback_text:
                 math_tag.decompose()
+
             elif fallback_text.startswith("$") and fallback_text.endswith("$"):
                 math_tag.replace_with(fallback_text)
                 replaced_nodes.append(math_tag)
+
             elif not any(c in fallback_text for c in r"\^_=") and len(re.findall(r"[a-zA-Z]{3,}",fallback_text))>=4:
                 math_tag.replace_with(fallback_text)
                 replaced_nodes.append(math_tag)
@@ -119,9 +122,10 @@ def clean_math_output(soup):
 
 
 def normalize_metadata(text:str)->str:
-    text=unicodedata.normalize("NFKC",text).lower()
+    text=unicodedata.normalize("NFKC",text)
     text=re.sub(r"\s+"," ",text).strip()
     parts=re.split(r"(\$\$.*?\$\$|(?<!\\)\$(?!\$|\s)(?!\d+(?:[.,]\d+)*\s*\$).*?(?<!\\|\s)\$)",text,flags=re.DOTALL)
+    
     for i in range(0,len(parts),2):
         seg=re.sub(r"\{\\(?:bf|it|rm|sf|tt)\s+([^{}]+)\}",r"\1",parts[i])
         seg=re.sub(r"\\(?:emph|textbf|textit|textrm|underline)\{([^{}]+)\}",r"\1",seg)
@@ -153,7 +157,7 @@ def process_prose_nodes(container_nodes):
             cleaned_text=unicodedata.normalize("NFKC",orignal_text)
             for unicode_char,replacements in LIGATURE_AND_UNICODE_DICTIONARY.items():
                 cleaned_text=cleaned_text.replace(unicode_char,replacements)
-            node.replace_with(cleaned_text.lower())
+            node.replace_with(cleaned_text)
 
 
 def _fetch_ar5iv_html(session:requests.Session,ar5iv_url:str,clean_arxiv_id:str,max_retries:int=3):
@@ -205,8 +209,10 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
                 clean_arxiv_id=re.sub(r"v\d+$","",raw_id)
                 safe_id=clean_arxiv_id.replace("/","_")
                 filename=f"{safe_id}.txt"
+
                 filepath=download_dir/filename
                 filepath.parent.mkdir(parents=True,exist_ok=True)
+
                 q_filepath=quarantine_dir/filename
                 q_filepath.parent.mkdir(parents=True,exist_ok=True)
 
@@ -265,6 +271,7 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
 
                             process_prose_nodes(document_container)
                             clean_math_output(document_container)
+                            
                             target_classes=[
                                 "ltx_p",
                                 "ltx_eqn_block",

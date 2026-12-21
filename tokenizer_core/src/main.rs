@@ -117,7 +117,7 @@ fn split_text(text: &str)->Vec<&str>{
     //These 2 specific line is the heart of the entire code. it tells the computer whr to chop the string into smaller units.
     //It is important to note that i did consider fancy-regex over normal regex as used in tiktoken to account for backtracking of tokens but considering the effeciency trade-off i went with standard regex.
     //As with standard regex we unlock Rust's Deterministic Finite Automaton (DFA) regex engine which processes text in strict, guaranteed O(n) linear time using SIMD making it significantly faster than fancy-regex. 
-    //Also the test results have proven the current approach working as it is meant to be.
+    //Also the test results and infrence have proven the current approach working as it is meant to be.
 
     let mut clean_text: Vec<&str>=Vec::new();
     let mut last_idx=0;
@@ -169,7 +169,7 @@ fn bpe(text: &str){
     let clean_text=split_text(text);
 
     let mut chunk_counts:HashMap<Vec<u16>,usize>=HashMap::new();
-    //This line creates tokenized_chunks which is basically a list inside another list, in simple terms a vector inside of vector.
+    //This line creates chunk_counts which is basically a list inside another list, in simple terms a vector inside of vector.
     //It is used as bpe must strictly respect boundaries and it is forbidden from merging the end of one word with the beginning of new word.
     //This helps us sandbox everything in its private sandbox. 
 
@@ -178,7 +178,7 @@ fn bpe(text: &str){
             vec![special_id]
         }else{
             chunk.as_bytes().iter().map(|&b| b as u16).collect()
-            //The function .as_bytes() performs an O(1) operation and treats string silence directly in u8 bytes
+            //The function .as_bytes() performs an O(1) operation and treats string silently and directly in u8 bytes
             //Because UTF-8 strings are already valid byte arrays in memory, this requires zero allocation or string copy.
             //Then we convert the u8 parts into u16 as u8 is very small ending at around 255.
             //The .collect() function is the most important part as it transforms an iterator---"chunk.as_bytes().iter().map(|&b| b as u16)",accomplished by .iter()
@@ -419,7 +419,7 @@ fn create_dataset()->(String,String){
         .unwrap_or_else(|_| panic!("FAILED TO READ FILES{:?}",path));
 
         test_contents.push_str(&contents);
-        test_contents.push_str("<|endoftext|>\n\n\n");
+        test_contents.push_str("<|endoftext|>\n\n");
         }
     (dataset_contents,test_contents)
 }
