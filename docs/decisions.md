@@ -134,6 +134,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - Fixed: `\beta` is no longer in the font-command list (it is a real symbol); `strip_font_commands` removes the command, its opening brace and only the matching closing brace by counting braces, so nested braces stay balanced, and an unclosed command no longer loops forever; `clean_math_whitespaces` keeps one space after a backslash-command followed by a letter, so `\sum i` does not become `\sumi`.
   - Still open: `\text{...}` and `\operatorname{...}` lose their spaces, escaped braces `\{` `\}` are counted as real braces, the abstract and title are lowercased with raw LaTeX left uncleaned (lowercasing turns `\Delta` into `\delta`), and these functions have no tests of their own (suggested inputs: `\mathbf{W_{1}}`, `\mathrm{d}^{2}`, `\mathbf{\mathrm{x}}`, `\beta{x}`, `\sum i`, an unclosed `\mathbf{W`, with balanced braces checked).
   - *(Covered 2026-12-01: `\text{...}` whitespace handling, escaped braces `\{` `\}` in `strip_font_commands`, and abstract/title inline LaTeX cleanup in `normalize_metadata` are now implemented in `download_arxiv_text.py`; math intentionally remains lowercased for tokenization efficiency.)*
+  - *(Subsequently updated on 2026-12-21 to preserve original casing.)*
 
 ## 2026-11-26
 
@@ -308,7 +309,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **End-to-end generation (`inference.py`) confirmed functional correctness and Rust-to-Python alignment of `merges.bin`.**
   - **Reason:** Generating coherent English prose, LaTeX math, and `[cite]` tokens from weights trained on Rust-encoded `train.bin` and decoded by Python `BPETokenizer` proves the merge tree, byte reconstruction, and special-token IDs are functionally valid and aligned across both implementations (leaving only compression optimality / rare tail merges unverified).
 
-  ## 2026-12-18
+## 2026-12-18
 
 - **Extracted LaTeX math cleanup into `math_cleaner.py` backed by `pylatexenc` macro validation (`get_default_latex_context_db`).**
   - **Reason:** Replaces brittle hardcoded regex tables (`SPLIT_COMMANDS`, `GLUED_STYLE_RE`) with database-verified macro splitting/joining (`_merge_if_valid_macro`, `_split_if_glued_macro` for `GLUE_PRONE_MACROS` and camelCase boundaries), `\ldot s` -> `\ldots` repair, `\boldmath` stripping, and standardized math operator/subscript spacing (`_^`, `=`, `<`, `>`, `+`), while preserving `\text{...}` wrappers.
@@ -316,3 +317,10 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - **Reason:** Maps typographic ligatures, dashes, quotes, and thin/zero-width spaces via `LIGATURE_AND_UNICODE_DICTIONARY` before lowercasing, extracts display equations nested inside `ltx_p` paragraphs into standalone `[eq]` blocks, skips already-quarantined IDs, and raises partial-conversion thresholds (`> 1500` chars, `>= 2` sections, `>= 8` blocks) to keep truncated conversions out of `dataset/arxiv_texts/`.
 - **Used heavy AI assistance specifically for HTML/LaTeX edge-case rules in `download_arxiv_text.py` and `math_cleaner.py`.**
   - **Reason:** While the core scraping, parsing, and cleanup pipeline is handwritten, offloading brittle edge-case regexes, Unicode normalization tables, and `pylatexenc` macro validation rules keeps hands-on effort focused on core systems and ML engineering.
+
+## 2026-12-22 (session ran past midnight)
+
+- **Switched `download_arxiv_text.py` from full lowercasing to preserving original casing across prose and math (superseding the `2026-12-01` lowercase decision).**
+  - **Reason:** Preserves mathematical distinctions (`\Delta` vs. `\delta`, scalar $x$ vs. matrix $X$) and aligns arXiv text casing with mixed-case Python source code (`nn.Module`, `CamelCase` classes) planned for the 100M-token v2 corpus.
+- **Added `generate.py` interactive REPL runner and archived v1 baseline outputs in `docs/samples.md` (completing the `2026-12-15` split).**
+  - **Reason:** Keeps terminal input/streaming loops out of `inference.py` and preserves reproducible v1 (`7.08M` parameter, `1.1590` val BPB) generation benchmarks before adding repetition penalties and scaling to v2.
