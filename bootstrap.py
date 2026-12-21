@@ -35,6 +35,27 @@ def main()->None:
         venv_python=venv_dir/"bin"/"python"
         venv_uv=venv_dir/"bin"/"uv"
 
+    print("[2/3] Installing Python dependencies...")
+    req_file=ROOT /"requirements.txt"
+    if not req_file.exists():
+        print("[ERROR] requirements.txt not found in project root.")
+        sys.exit(1)
+
+    if not venv_uv.exists():
+        run([str(venv_python),"-m","pip","install","--upgrade","pip","uv"])
+
+    run(
+        [
+            str(venv_uv),
+            "pip",
+            "install",
+            "--python",
+            str(venv_python),
+            "-r",
+            str(req_file),
+        ]
+    )
+    
     print("[3/3] Building Rust crates (sizer_core & tokenizer_core)...")
 
     for crate in ["sizer_core","tokenizer_core"]:
