@@ -81,18 +81,33 @@ class CasualSelfAttention(nn.Module):
         # By calling .tarnspose() we swap the positions of T and n_heads. By putting n_heads before T, the GPU can compute the attention scores across all batches and all heads simultaneously.
 
         q_tilted=apply_rope(q,cos,sin,start_pos)
+        # print(f"q_tilted shape->{q_tilted.shape}")
         k_tilted=apply_rope(k,cos,sin,start_pos)
+
+        # print(f"k_tilted shape->{k_tilted.shape}")
         # This implements our RoPE mechanism.
         # v is left unrotated becuase it carries the content being forward and not the address used for matching.
+
+        len_q=q_tilted.shape[2]
+        len_k=k_tilted.shape[2]
 
         if kv_cache is not None and len(kv_cache)>0:
             k_past,v_past=kv_cache
             k_tilted=torch.cat([k_past,k_tilted],dim=2)
             v=torch.cat([v_past,v],dim=2)
+            len_k=k_tilted.shape[2]
             
         drop_p=0.1 if self.training else 0.0
+        
+        if len_k>len_q and len_q>1:
+            grid=torch.ones(len_q,len_k,dtype=torch.bool,device=q_tilted.device)
+            attn_mask=torch.tril(grid,diagonal=(len_k-len_q))
+            # Diagonal is len__k-len_q as that represents the new tokens and only that needs to see the old tokens.
 
-        attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,is_causal=(T>1))
+            attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,attn_mask=attn_mask,is_causal=False) 
+
+        else:
+            attention_output=F.scaled_dot_product_attention(q_tilted,k_tilted,v,dropout_p=drop_p,is_causal=(T>1))
         # This line is the heart of the entire program and implements casual scaled dot product attention.
         # Note- This automatically enables FlashAttention-2 or Memory-Efficient Attention.    
 
@@ -216,11 +231,11 @@ class SLM(nn.Module):
 
 if  __name__=="__main__":
 
-    block_size=512
-    n_heads=8
-    d_model=256
-    n_layers=6
-    batch_size=16
+    block_size=64
+    n_heads=4
+    d_model=64
+    n_layers=2
+    batch_size=2
 
     vocab_size=9216
 
