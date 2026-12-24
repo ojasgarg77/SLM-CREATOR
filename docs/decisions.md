@@ -323,4 +323,15 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Switched `download_arxiv_text.py` from full lowercasing to preserving original casing across prose and math (superseding the `2026-12-01` lowercase decision).**
   - **Reason:** Preserves mathematical distinctions (`\Delta` vs. `\delta`, scalar $x$ vs. matrix $X$) and aligns arXiv text casing with mixed-case Python source code (`nn.Module`, `CamelCase` classes) planned for the 100M-token v2 corpus.
 - **Added `generate.py` interactive REPL runner and archived v1 baseline outputs in `docs/samples.md` (completing the `2026-12-15` split).**
-  - **Reason:** Keeps terminal input/streaming loops out of `inference.py` and preserves reproducible v1 (`7.08M` parameter, `1.1590` val BPB) generation benchmarks before adding repetition penalties and scaling to v2.
+  - **Reason:** Keeps terminal input/streaming loops out of `inference.py` and preserves reproducible v1 (`7.08M` parameter, `1.1590` val BPB) generation benchmarks before adding repetition penalties and scaling to v2.4
+
+## 2026-12-24 — Tokenizer & Docs Sync
+
+- **Decision:** Kept casing-preserved byte-level BPE (`NET_MERGES = 8,952`, vocabulary size `9,216`, IDs `0–9215`) instead of lowercasing the corpus, avoiding permanent loss of math/LaTeX and acronym distinctions (`\Delta` vs. `\delta`, scalar vs. matrix notation, `US` vs. `us`).
+- **Merge-count evaluation:** Reviewed `8,952` vs. `16,120` (and midpoint `12,536`); confirmed that the ~2× dataset jump (`44,331,193` train tokens vs. earlier `22,648,574`) drives training-time scaling far more than merge count, and `8,952` remains the cleanest efficiency choice for v1 on the 6 GB RTX 3050.
+- **Data pipeline & cleanup changes (`download_arxiv_text.py`, `math_cleaner.py`):**
+  - Replaced `LIGATURE_AND_UNICODE_DICTIONARY` with a slimmer `UNICODE_TABLE` (dropping ligature expansions like `ff`/`fi`/`fl`/`ffi`/`ffl`/`st`/`IJ`, `...` ellipsis mapping, and NBSP/thin-space mappings) due to these being covered by unicodedata and switched `process_prose_nodes` to a cached ASCII/parent check (`_inside_math_or_script`)
+  - Moved `clean_latex` into `math_cleaner.py` (with `FONT_SWITCH_RE` and `@lru_cache(maxsize=50_000)`) and simplified `clean_math_output` (removing `replaced_nodes` tracking and the `fallback_text.startswith("$") and fallback_text.endswith("$")` branch)
+  - Added `collapse_boilerplate_runs` to collapse 10+ consecutive repeated non-word/non-space/non-`$` runs in both `clean_paper_text` and `normalize_metadata`
+  - Refactored HTML extraction and quarantine checks into `extract_paper`, `find_quarantine_reason`, and `write_atomic`, and added `skip_count` support to `download_txt_arxiv`
+  - Lowered `arxiv.Client` `page_size` from `500` to `300`, removed redundant per-file `mkdir` calls, and shortened the post-paper sleep to `REQUEST_GAP_S = 2` via `next_request_at` pacing (dropping the extra sleep after quarantined papers)
