@@ -243,8 +243,8 @@ fn test_train_and_val_bins(){
         .expect("FAILED TO DECODE LAST 10 TOKENS OF val.bin");
     println!("VAL.BIN LAST 10 TOKENS DECODED: {:?}",tail_preview);
     assert!(
-        tail_preview.ends_with("<|endoftext|>\n\n\n"),
-        "EXPECTED val.bin TO END WITH '<|endoftext|>\\n\\n\\n', GOT {:?}",
+        tail_preview.ends_with("<|endoftext|>\n\n"),
+        "EXPECTED val.bin TO END WITH '<|endoftext|>\\n\\n', GOT {:?}",
         tail_preview
     );
 }

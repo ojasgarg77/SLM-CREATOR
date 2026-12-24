@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 from pylatexenc.latexwalker import get_default_latex_context_db
 
 LATEX_DB=get_default_latex_context_db()
@@ -11,6 +12,7 @@ EXTRA_MACROS={
     "widehat","widetilde","subseteq","supseteq","varepsilon","varphi","vartheta","notin","implies","iff"
 }
 
+@lru_cache(maxsize=None)
 def _is_valid_macro(name:str)->bool:
     return name in EXTRA_MACROS or LATEX_DB.get_macro_spec(name) is not None
 
@@ -107,3 +109,10 @@ def clean_math_whitespaces(latex:str)->str:
     latex=re.sub(r"(?<!\\)(?<![<>!:=+,\(\[\{])\s*\+\s*(?!\+)",r" + ",latex)
     latex=re.sub(r"([,\(\[\{])\s*\+\s*",r"\1+",latex)
     return re.sub(r"\s+"," ",latex).strip()
+
+FONT_SWITCH_RE=re.compile(r"\\(it|bf|rm|sf|tt)\s+([a-zA-Z0-9_+\-=<>!*()]+)")
+
+@lru_cache(maxsize=50_000) 
+def clean_latex(latex:str)->str:
+    latex=FONT_SWITCH_RE.sub(r"\2",strip_font_commands(latex))
+    return clean_math_whitespaces(latex)
