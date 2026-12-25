@@ -14,7 +14,9 @@ models/
 tokenizer_core/merges.bin
 tokenizer_core/train.bin
 tokenizer_core/val.bin
+
 specialization_matching/.env
+specialization_matching/json_file_creator.py
 
 tests.py
 docs/to_do.md

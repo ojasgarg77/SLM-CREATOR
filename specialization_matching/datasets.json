@@ -1,0 +1,1648 @@
+{
+  "python": [
+    {
+      "id": "model-metadata/code_python_files",
+      "license": "not listed",
+      "downloads": 63444,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "tianyang/repobench_python_v1.1",
+      "license": "cc",
+      "downloads": 38722,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "iamtarun/python_code_instructions_18k_alpaca",
+      "license": "not listed",
+      "downloads": 24539,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "flytech/python-codes-25k",
+      "license": "not listed",
+      "downloads": 8797,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Nan-Do/code-search-net-python",
+      "license": "apache-2.0",
+      "downloads": 8554,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-r1/verifiable-coding-problems-python_decontaminated-tested",
+      "license": "not listed",
+      "downloads": 7863,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "api-misuse/the-stack-python_api-10k-new",
+      "license": "not listed",
+      "downloads": 6740,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "MatrixStudio/Codeforces-Python-Submissions",
+      "license": "not listed",
+      "downloads": 5801,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "pytorch": [
+    {
+      "id": "Monster-Code/Pytorch-Code-6K",
+      "license": "mit",
+      "downloads": 20993,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "torchgeo/soda-a",
+      "license": "other",
+      "downloads": 6598,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "torchgeo/ai4artic-sea-ice-challenge",
+      "license": "other",
+      "downloads": 2897,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "pytorch-lifestream/retailhero-uplift",
+      "license": "not listed",
+      "downloads": 2176,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Torch-Trade/btcusdt_spot_1m_03_2023_to_12_2025",
+      "license": "not listed",
+      "downloads": 730,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "torchgeo/s2-100k",
+      "license": "mit",
+      "downloads": 667,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "pytorch-lifestream/alfa-scoring-trx",
+      "license": "not listed",
+      "downloads": 512,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Klipe/Pytorch-Code-50K",
+      "license": "other",
+      "downloads": 472,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "numpy": [
+    {
+      "id": "adalib/starcoder-numpy-pandas",
+      "license": "not listed",
+      "downloads": 665,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "eltociear/numpy-scipy-tasks-v1",
+      "license": "mit",
+      "downloads": 581,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "adalib/numpy-cond-gen-0",
+      "license": "not listed",
+      "downloads": 183,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "adalib/numpy-cond-gen-1",
+      "license": "not listed",
+      "downloads": 130,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "bhoy/numpy-scipy-tasks",
+      "license": "not listed",
+      "downloads": 99,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "luna-code/numpy",
+      "license": "not listed",
+      "downloads": 90,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "lgfunderburk/numpy-docs",
+      "license": "not listed",
+      "downloads": 20,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "hf-internal-testing/diffusers-images-numpy",
+      "license": "not listed",
+      "downloads": 19,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "pandas": [
+    {
+      "id": "pandas-dev/asv-runner",
+      "license": "bsd-3-clause",
+      "downloads": 1026,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Escobar/pandas-matplotlib-seaborn-synth-validated",
+      "license": "not listed",
+      "downloads": 566,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "cicboy/pandas-issues",
+      "license": "unknown",
+      "downloads": 408,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "JetBrains-Research/PandasPlotBench",
+      "license": "apache-2.0",
+      "downloads": 398,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "KIZZPER/pandas-so-questions",
+      "license": "cc-by-sa-4.0",
+      "downloads": 239,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "eltociear/pandas-tasks-v1",
+      "license": "mit",
+      "downloads": 205,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "luna-code/pandas",
+      "license": "not listed",
+      "downloads": 180,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "pacovaldez/pandas-questions",
+      "license": "apache-2.0",
+      "downloads": 157,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "scikit_learn": [
+    {
+      "id": "scikit-fingerprints/litmus",
+      "license": "mit",
+      "downloads": 557,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "AlaGrine/codeparrot-sklearn",
+      "license": "mit",
+      "downloads": 214,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "eltociear/sklearn-tasks-v1",
+      "license": "mit",
+      "downloads": 142,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "cnbaluramesh/iris-sklearn-demo",
+      "license": "not listed",
+      "downloads": 34,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "DavidMOBrien/sample-sklearn",
+      "license": "not listed",
+      "downloads": 23,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "cahlen/cdg-AICourse-Level2-Sklearn",
+      "license": "unknown",
+      "downloads": 18,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Jose11-2/sklearn",
+      "license": "not listed",
+      "downloads": 5,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "tensorflow": [
+    {
+      "id": "lmoroney/tensorflow-learning",
+      "license": "apache-2.0",
+      "downloads": 92,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "version-control/tensorflow-1.0-oss",
+      "license": "not listed",
+      "downloads": 47,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Isuru0x01/tensorflow-issues",
+      "license": "not listed",
+      "downloads": 37,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "eitanturok/API-Bench-TensorflowHub",
+      "license": "not listed",
+      "downloads": 23,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "rahulgaikwad007/Tensorflow-youtube-sentiment-dataset",
+      "license": "not listed",
+      "downloads": 8,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "jax": [
+    {
+      "id": "climate-analytics-lab/jax-gcm-data",
+      "license": "cc-by-4.0",
+      "downloads": 19052,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ASKabalan/jax-fli-experiments",
+      "license": "mit",
+      "downloads": 1835,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "jaxaht/eval-teammates-br",
+      "license": "mit",
+      "downloads": 1478,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ASKabalan/jax-fli-scaling",
+      "license": "mit",
+      "downloads": 765,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "binterizwan678/karachi-wrf-jax-project-hub",
+      "license": "not listed",
+      "downloads": 127,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "jaxon3062/smoltalk-gemma3-1024",
+      "license": "not listed",
+      "downloads": 88,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "JaxonGrey/human-goodwill-toward-future-ai",
+      "license": "cc-by-sa-4.0",
+      "downloads": 58,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "eltociear/jax-tasks-v1",
+      "license": "mit",
+      "downloads": 55,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "rust": [
+    {
+      "id": "ammarnasr/the-stack-rust-clean",
+      "license": "openrail",
+      "downloads": 6001,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "changliu8541/assemblage-rust",
+      "license": "other",
+      "downloads": 5113,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Neppkun/claude-haiku-5.5-Rust-Distill",
+      "license": "cc-by-4.0",
+      "downloads": 1519,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "adityabhushannagar/code-alchemy-rust",
+      "license": "other",
+      "downloads": 966,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Fortytwo-Network/Strandset-Rust-v1",
+      "license": "apache-2.0",
+      "downloads": 789,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "rustam1221/uzbek-asr-benchmark-spontaneous",
+      "license": "other",
+      "downloads": 599,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "introspector/rustc-usage",
+      "license": "mit",
+      "downloads": 504,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "gaianet/learn-rust",
+      "license": "apache-2.0",
+      "downloads": 498,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "cpp": [
+    {
+      "id": "SWE-bench/SWE-smith-cpp",
+      "license": "not listed",
+      "downloads": 2489,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Reset23/the-stack-v2-new-cpp",
+      "license": "not listed",
+      "downloads": 1412,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Reset23/the-stack-v2-cpp",
+      "license": "not listed",
+      "downloads": 977,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ALEXJMATHEW/alx-code-c-cpp-python-matlab1",
+      "license": "other",
+      "downloads": 719,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Reset23/the-stack-v2-filtered-cpp",
+      "license": "not listed",
+      "downloads": 664,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ajibawa-2023/Cpp-Code-Large",
+      "license": "mit",
+      "downloads": 663,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ikawrakow/validation-datasets-for-llama.cpp",
+      "license": "apache-2.0",
+      "downloads": 547,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "nvidia/LiveCodeBench-CPP",
+      "license": "cc-by-4.0",
+      "downloads": 501,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "go": [
+    {
+      "id": "smcleod/golang-coder",
+      "license": "mit",
+      "downloads": 385,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ajibawa-2023/Go-Code-Large",
+      "license": "mit",
+      "downloads": 214,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ExAi/Code-Golang-QA-2k",
+      "license": "apache-2.0",
+      "downloads": 115,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "smcleod/golang-programming-style-best-practices",
+      "license": "mit",
+      "downloads": 91,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "smcleod/golang-ollamaapi-charm",
+      "license": "mit",
+      "downloads": 86,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ExAi/Code-Golang-QA-2k-dpo",
+      "license": "apache-2.0",
+      "downloads": 57,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "bbkoyek/golang-coder",
+      "license": "mit",
+      "downloads": 52,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "jedisct1/golang",
+      "license": "mit",
+      "downloads": 51,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "typescript": [
+    {
+      "id": "TypeScript/FastBrain-Instruct",
+      "license": "other",
+      "downloads": 696,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "TSXu/Physion_Dominoes_Ex5",
+      "license": "apache-2.0",
+      "downloads": 492,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Shuu12121/github-file-programs-dataset-typescript",
+      "license": "not listed",
+      "downloads": 481,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "hongliu9903/stack_edu_typescript",
+      "license": "not listed",
+      "downloads": 369,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "bleugreen/typescript-chunks",
+      "license": "not listed",
+      "downloads": 264,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "saurabh5/rlvr-code-data-TypeScript",
+      "license": "not listed",
+      "downloads": 234,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "petrpan26/typescript-code",
+      "license": "not listed",
+      "downloads": 225,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "TSXu/Physion_Dominoes_Ex1",
+      "license": "apache-2.0",
+      "downloads": 192,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "java": [
+    {
+      "id": "AmazonScience/migration-bench-java-full",
+      "license": "apache-2.0",
+      "downloads": 14336,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "SWE-bench/SWE-smith-java",
+      "license": "not listed",
+      "downloads": 4825,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "LiteCoder/LT_Java_500k",
+      "license": "not listed",
+      "downloads": 4495,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ajibawa-2023/JavaScript-Code-Large",
+      "license": "mit",
+      "downloads": 3469,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "angie-chen55/javascript-github-code",
+      "license": "not listed",
+      "downloads": 3329,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "XEUIPR/Java-Code-Large-text-only",
+      "license": "mit",
+      "downloads": 2968,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "hrishizone/Java-GitHub-Codes",
+      "license": "not listed",
+      "downloads": 1806,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Javad787/secret-scan-corpus",
+      "license": "mit",
+      "downloads": 1447,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "cuda": [
+    {
+      "id": "ByteDance-Seed/cudaLLM-data",
+      "license": "apache-2.0",
+      "downloads": 1627,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "nvidia/Nemotron-SFT-CUDA-v1",
+      "license": "cc-by-4.0",
+      "downloads": 1003,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "BytedTsinghua-SIA/CUDA-Agent-Ops-6K",
+      "license": "cc-by-4.0",
+      "downloads": 438,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "cudabenchmarktest/r9-research-framework",
+      "license": "apache-2.0",
+      "downloads": 311,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "codecodes123/halo-cuda-first-action-rlvr",
+      "license": "apache-2.0",
+      "downloads": 287,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "kcxain/KernelZero-CUDA-SFT",
+      "license": "not listed",
+      "downloads": 265,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "beatsprom/cuda-triton-gpu-kernels-2026",
+      "license": "cc-by-4.0",
+      "downloads": 247,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "referencesource/nvidia-cuda-compute-capability-by-gpu",
+      "license": "other",
+      "downloads": 223,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "sql": [
+    {
+      "id": "b-mc2/sql-create-context",
+      "license": "cc-by-4.0",
+      "downloads": 15986,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "gretelai/synthetic_text_to_sql",
+      "license": "apache-2.0",
+      "downloads": 9685,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "EuricoGVP/spider_sql_complete",
+      "license": "cc-by-sa-4.0",
+      "downloads": 8112,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "xu3kev/BIRD-SQL-data-train",
+      "license": "not listed",
+      "downloads": 5422,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "rasinmuhammed/verified-sql-rewards",
+      "license": "apache-2.0",
+      "downloads": 3469,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "birdsql/livesqlbench-base-lite-sqlite",
+      "license": "cc-by-sa-4.0",
+      "downloads": 2950,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "lamini/bird_text_to_sql",
+      "license": "not listed",
+      "downloads": 1996,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "xu3kev/BIRD-SQL-data",
+      "license": "not listed",
+      "downloads": 1952,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "shell": [
+    {
+      "id": "daaain/bash-arena-kernel-evidence",
+      "license": "cc-by-sa-4.0",
+      "downloads": 2141,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "primateria/mbgfnet-closed-shell-3d-gw-dataset",
+      "license": "cc-by-4.0",
+      "downloads": 1695,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "primateria/mbgfnet-closed-shell-4d5d-gw-dataset",
+      "license": "cc-by-4.0",
+      "downloads": 1695,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Eccentricity/bashbench2",
+      "license": "cc-by-sa-4.0",
+      "downloads": 1681,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "primateria/mbgfnet-open-shell-3d-gw-dataset",
+      "license": "cc-by-4.0",
+      "downloads": 1361,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Hoyant-Su/ShellOps",
+      "license": "cc-by-4.0",
+      "downloads": 1071,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "emirkaanozdemr/bash_command_data_6K",
+      "license": "apache-2.0",
+      "downloads": 677,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "darkknight25/Reverse_Shell_Payloads_Dataset",
+      "license": "mit",
+      "downloads": 630,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "json_yaml": [
+    {
+      "id": "epfl-dlab/JSONSchemaBench",
+      "license": "mit",
+      "downloads": 84748,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "permutans/wdc-common-crawl-embedded-jsonld",
+      "license": "not listed",
+      "downloads": 12444,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "scilons/SciLaD-all-json-v1",
+      "license": "not listed",
+      "downloads": 4625,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "flax-sentence-embeddings/stackexchange_titlebody_best_voted_answer_jsonl",
+      "license": "cc-by-nc-sa-4.0",
+      "downloads": 3377,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "tianzl66/Sheetpedia_json_1005",
+      "license": "cc-by-sa-4.0",
+      "downloads": 2047,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "flax-sentence-embeddings/stackexchange_titlebody_best_and_down_voted_answer_jsonl",
+      "license": "cc-by-nc-sa-4.0",
+      "downloads": 1944,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "flax-sentence-embeddings/stackexchange_title_best_voted_answer_jsonl",
+      "license": "cc-by-nc-sa-4.0",
+      "downloads": 1858,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "introspector/ocaml-opam-ppxlib-json-ast",
+      "license": "not listed",
+      "downloads": 1766,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "code_instructions": [
+    {
+      "id": "PrimeIntellect/verifiable-coding-problems",
+      "license": "not listed",
+      "downloads": 6799,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "livebench/coding",
+      "license": "not listed",
+      "downloads": 6513,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "aidando73/llama-coding-agent-evals",
+      "license": "not listed",
+      "downloads": 4720,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-r1/verifiable-coding-problems-python",
+      "license": "not listed",
+      "downloads": 4684,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Jackrong/DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill",
+      "license": "cc-by-sa-4.0",
+      "downloads": 4499,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-r1/verifiable-coding-problems-python_decontaminated",
+      "license": "not listed",
+      "downloads": 4158,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "keplerccc/agentic-robotics-coding-traces",
+      "license": "cc-by-4.0",
+      "downloads": 3410,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "nvidia/Nemotron-RL-coding-competitive_coding",
+      "license": "cc-by-sa-4.0",
+      "downloads": 3366,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "algorithms": [
+    {
+      "id": "newfacade/LeetCodeDataset",
+      "license": "apache-2.0",
+      "downloads": 27837,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "davidheineman/deepseek-leetcode",
+      "license": "not listed",
+      "downloads": 1308,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "twinkle-ai/tw-leetcode",
+      "license": "mit",
+      "downloads": 1035,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "FPEvalDataset/LeetCodeProblem",
+      "license": "not listed",
+      "downloads": 810,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "LongQ/leetcode_python",
+      "license": "not listed",
+      "downloads": 777,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "olegshulyakov/doocs-leetcode-solutions",
+      "license": "cc-by-sa-4.0",
+      "downloads": 741,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Jackrong/Competitive-Programming-python-blend",
+      "license": "apache-2.0",
+      "downloads": 732,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "whiskwhite/leetcode-complete",
+      "license": "unknown",
+      "downloads": 718,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "cais/mmlu",
+      "license": "mit",
+      "downloads": 1199277,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "evaleval/EEE_datastore",
+      "license": "mit",
+      "downloads": 573850,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "TIGER-Lab/MMLU-Pro",
+      "license": "mit",
+      "downloads": 404643,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "li-lab/MMLU-ProX",
+      "license": "mit",
+      "downloads": 142249,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "evalplus/mbppplus",
+      "license": "apache-2.0",
+      "downloads": 117809,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "cot-leaderboard/cot-eval-traces-2.0",
+      "license": "openrail",
+      "downloads": 89875,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "evalplus/humanevalplus",
+      "license": "apache-2.0",
+      "downloads": 76490,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "bigscience/evaluation-results",
+      "license": "not listed",
+      "downloads": 73557,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "prompt_engineering": [
+    {
+      "id": "ap-mt/flip2-multi-sequence-prompt-ablation-generated-variants-amylase",
+      "license": "not listed",
+      "downloads": 192647,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "laion/voice-acting-cutscene-prompts",
+      "license": "cc-by-4.0",
+      "downloads": 124435,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "bigcode/self-oss-instruct-sc2-exec-filter-50k",
+      "license": "odc-by",
+      "downloads": 46251,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "HuggingFaceH4/mt_bench_prompts",
+      "license": "apache-2.0",
+      "downloads": 38461,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "m-a-p/CodeFeedback-Filtered-Instruction",
+      "license": "apache-2.0",
+      "downloads": 33345,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "instruction-pretrain/general-instruction-augmented-corpora",
+      "license": "odc-by",
+      "downloads": 29160,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "allenai/tulu-3-sft-personas-instruction-following",
+      "license": "odc-by",
+      "downloads": 26540,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Arko007/zenyx-instruct-exact",
+      "license": "apache-2.0",
+      "downloads": 26346,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "math": [
+    {
+      "id": "openai/gsm8k",
+      "license": "mit",
+      "downloads": 2014198,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-r1/OpenR1-Math-220k",
+      "license": "apache-2.0",
+      "downloads": 493042,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "EleutherAI/hendrycks_math",
+      "license": "mit",
+      "downloads": 339580,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "BytedTsinghua-SIA/DAPO-Math-17k",
+      "license": "apache-2.0",
+      "downloads": 106308,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-r1/DAPO-Math-17k-Processed",
+      "license": "not listed",
+      "downloads": 89250,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "SevenAIGmbH/MATH-lighteval",
+      "license": "mit",
+      "downloads": 64847,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "math-ai/AutoMathText-2.5",
+      "license": "not listed",
+      "downloads": 57259,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "IFM/Math-Reasoning",
+      "license": "apache-2.0",
+      "downloads": 55400,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "statistics": [
+    {
+      "id": "commoncrawl/statistics",
+      "license": "not listed",
+      "downloads": 1370,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Project-AgML/usda_nass_crop_statistics",
+      "license": "cc0-1.0",
+      "downloads": 1174,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "BAAI/IndustryCorpus2_mathematics_statistics",
+      "license": "apache-2.0",
+      "downloads": 888,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "NovaCopilot-legal/eu-macro-travel-statistics",
+      "license": "cc-by-4.0",
+      "downloads": 426,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "astro-legacy-archive/gaia-dr2-vari-time-series-statistics",
+      "license": "other",
+      "downloads": 258,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/US-Harmonized-Vital-Statistics-Microdata-Natality-Birth-Infant-Death-Fe",
+      "license": "cc-by-4.0",
+      "downloads": 226,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "MarxistLeninist/repro-fdiv-rank-statistics-bundle",
+      "license": "not listed",
+      "downloads": 163,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "yuiseki/mlit-flood-damage-statistics-chiba-jp",
+      "license": "other",
+      "downloads": 161,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "machine_learning": [
+    {
+      "id": "obswork/arxiv-ai-ml-100k-papers",
+      "license": "not listed",
+      "downloads": 20946,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ml-resources/arxiv-complete",
+      "license": "other",
+      "downloads": 8980,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "obswork/arxiv-ai-ml-100k-pages",
+      "license": "not listed",
+      "downloads": 6641,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "shreyash616/echo-ml-artifacts",
+      "license": "not listed",
+      "downloads": 5631,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/XIS-Daily-Spatiotemporal-Machine-Learning-Environmental-Exposities-Cont",
+      "license": "cc-by-sa-4.0",
+      "downloads": 428,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Neura-parse/quantum-machine-learning-models",
+      "license": "cc-by-4.0",
+      "downloads": 184,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Brazilian-Catchments-Streamflow-Machine-Learning",
+      "license": "other",
+      "downloads": 182,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Neura-parse/quantum-machine-learning-theory",
+      "license": "cc-by-4.0",
+      "downloads": 105,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "deep_learning": [
+    {
+      "id": "Zenodo-ML/DeepOWT-v5.25.1-Deep-Learning-Dense-Sentinel-1-Time-Series-Offshore-Wind",
+      "license": "cc-by-4.0",
+      "downloads": 507,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Global-100m-Coastal-Typology-Satellite-Data-Deep-Learning",
+      "license": "cc-by-4.0",
+      "downloads": 215,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Continuous-Water-Surface-Elevation-Deep-Learning-Altimetry-Surface-Wate",
+      "license": "other",
+      "downloads": 78,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "khrisham/deep-learning-domain-qa",
+      "license": "apache-2.0",
+      "downloads": 67,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Tree-Based-Deep-Learning-Ranking-Symbolic-Integration-Algorithms-16752399",
+      "license": "cc-by-4.0",
+      "downloads": 59,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Tree-Based-Deep-Learning-Ranking-Symbolic-Integration-Algorithms-16754656",
+      "license": "other",
+      "downloads": 59,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Daily-Suspended-Sediment-Flux-Deep-Learning-14283647",
+      "license": "cc-by-4.0",
+      "downloads": 54,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Zenodo-ML/Daily-Suspended-Sediment-Flux-Deep-Learning-15546346",
+      "license": "other",
+      "downloads": 51,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "reinforcement_learning": [
+    {
+      "id": "prism-drift/reinforcement-learning-results",
+      "license": "not listed",
+      "downloads": 125,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "electricsheepafrica/africa-synth-steel-reinforcement-properties-nigeria",
+      "license": "cc-by-4.0",
+      "downloads": 39,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-source-metrics/reinforcement-learning-checkpoint-downloads",
+      "license": "not listed",
+      "downloads": 37,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "0zo/poisoned_code_act_dataset_without_reinforcement",
+      "license": "not listed",
+      "downloads": 35,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ClarusC64/nanocomposite-reinforcement-matrix-coherence-baseline-mapping-v0.1",
+      "license": "mit",
+      "downloads": 32,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Jsoo/consumer-dispute-argilla-samples-reinforcement",
+      "license": "not listed",
+      "downloads": 15,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "nlp": [
+    {
+      "id": "Helsinki-NLP/fineweb-edu-translated",
+      "license": "odc-by",
+      "downloads": 398992,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Helsinki-NLP/nemotron-cc-translated",
+      "license": "cc0-1.0",
+      "downloads": 312188,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "NTU-NLP-sg/xCodeEval",
+      "license": "cc-by-4.0",
+      "downloads": 228353,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "princeton-nlp/SWE-bench_Verified",
+      "license": "not listed",
+      "downloads": 181261,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Helsinki-NLP/mu-shroom",
+      "license": "cc-by-4.0",
+      "downloads": 57421,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Helsinki-NLP/opus-100",
+      "license": "unknown",
+      "downloads": 49443,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "princeton-nlp/SWE-bench_Lite",
+      "license": "not listed",
+      "downloads": 47403,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "princeton-nlp/SWE-bench",
+      "license": "not listed",
+      "downloads": 40815,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "llm": [
+    {
+      "id": "tong0/LLM_Dys",
+      "license": "not listed",
+      "downloads": 41047,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "OpenCoder-LLM/opc-fineweb-code-corpus",
+      "license": "mit",
+      "downloads": 38623,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "OpenCoder-LLM/opc-sft-stage2",
+      "license": "mit",
+      "downloads": 34079,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "LLM4SCIENCE/uparxive_boxed_pdf",
+      "license": "mit",
+      "downloads": 29964,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "open-llm-leaderboard/contents",
+      "license": "not listed",
+      "downloads": 25024,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "jgcarrasco/local-llm-cybergym",
+      "license": "cc-by-4.0",
+      "downloads": 22131,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "LLMDH/post-ocr2",
+      "license": "not listed",
+      "downloads": 18509,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "garak-llm/perl-20250811",
+      "license": "apache-2.0",
+      "downloads": 18380,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "rag": [
+    {
+      "id": "galileo-ai/ragbench",
+      "license": "cc-by-4.0",
+      "downloads": 104313,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ragrawal36/multihop_qa",
+      "license": "not listed",
+      "downloads": 16830,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ragrawal36/multihop_qa_sft",
+      "license": "not listed",
+      "downloads": 8613,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ragarwal/arxiv-markdown",
+      "license": "other",
+      "downloads": 7657,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ragrawal36/multihop_qa_sft_doc4096_seq1024_v2",
+      "license": "not listed",
+      "downloads": 6589,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ragrawal36/multihop_qa_test",
+      "license": "not listed",
+      "downloads": 6219,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "awinml/legalbench-rag",
+      "license": "other",
+      "downloads": 4388,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "wandb/RAGTruth-processed",
+      "license": "not listed",
+      "downloads": 3821,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "agents": [
+    {
+      "id": "nebius/SWE-agent-trajectories",
+      "license": "cc-by-4.0",
+      "downloads": 297505,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Robbie-Kylie-NN-sprint/counterfactual-investigator-agent-with-olens",
+      "license": "mit",
+      "downloads": 144521,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Arko007/zenyx-agentic-loops",
+      "license": "apache-2.0",
+      "downloads": 100377,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "xlangai/AgentNet",
+      "license": "mit",
+      "downloads": 84709,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "agents-last-exam/agents-last-exam",
+      "license": "cc-by-4.0",
+      "downloads": 56793,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "CopyleftCultivars/Agriculture-Agent-RL-Training-Data",
+      "license": "other",
+      "downloads": 44577,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "mikuhhn1239/novel-agent-sft-dataset",
+      "license": "apache-2.0",
+      "downloads": 43817,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "risenlab/agentlogs",
+      "license": "cc-by-4.0",
+      "downloads": 36623,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "robotics": [
+    {
+      "id": "fleaven/Retargeted_AMASS_for_robotics",
+      "license": "cc-by-4.0",
+      "downloads": 73355,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "HuggingFaceH4/no_robots",
+      "license": "cc-by-nc-4.0",
+      "downloads": 38337,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "JackLiu0406/RoboTwin2.0-Depth",
+      "license": "not listed",
+      "downloads": 16152,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Symbiosis-Robotics/HUMANO",
+      "license": "apache-2.0",
+      "downloads": 6627,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "x-square-robot/x2real-assets",
+      "license": "apache-2.0",
+      "downloads": 4315,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "mlops": [
+    {
+      "id": "SamuelChien821/devopsbench-100",
+      "license": "cc-by-4.0",
+      "downloads": 12114,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "VISHNUDHAT/devopsbench-100",
+      "license": "cc-by-4.0",
+      "downloads": 1611,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Helmcode/stack-v3-devops",
+      "license": "odc-by",
+      "downloads": 884,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "universalmcp/devops-security-mcp-servers",
+      "license": "mit",
+      "downloads": 353,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Snaseem2026/devops-incident-response",
+      "license": "not listed",
+      "downloads": 200,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "codefuse-ai/CodeFuse-DevOps-Eval",
+      "license": "mit",
+      "downloads": 192,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "beatsprom/devops-kubernetes-iac-sft-dpo-2026",
+      "license": "cc-by-4.0",
+      "downloads": 170,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Skilln/devops-qa-dataset",
+      "license": "cc-by-sa-4.0",
+      "downloads": 144,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "ai_safety": [
+    {
+      "id": "bcv-commons/part-alignments",
+      "license": "cc-by-4.0",
+      "downloads": 9334,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "raxtik-org/faers-safety-database",
+      "license": "odc-by",
+      "downloads": 5995,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "StampyAI/alignment-research-dataset",
+      "license": "mit",
+      "downloads": 3374,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "kamikaze-san/tiny-aya-multilingual-safety-eval",
+      "license": "cc-by-nc-4.0",
+      "downloads": 2783,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "nvidia/Aegis-AI-Content-Safety-Dataset-1.0",
+      "license": "cc-by-4.0",
+      "downloads": 2732,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ai-safety-institute/reward-hacking-olmo3.1-32b-kl0.0-seed2-rollouts",
+      "license": "apache-2.0",
+      "downloads": 2147,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ai-safety-institute/reward-hacking-olmo3.1-32b-kl0.02-seed2-rollouts",
+      "license": "apache-2.0",
+      "downloads": 2069,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Anthropic/alignment-faking-rl",
+      "license": "cc",
+      "downloads": 1954,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "research_papers": [
+    {
+      "id": "permutans/arxiv-papers-by-subject",
+      "license": "mit",
+      "downloads": 164050,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "secemp9/arxiv-complete",
+      "license": "other",
+      "downloads": 106967,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "scholarweave/arxiv-latex",
+      "license": "other",
+      "downloads": 35144,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "t14n/arxiv-complete-with-pdf-text",
+      "license": "other",
+      "downloads": 31102,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ccdv/arxiv-summarization",
+      "license": "not listed",
+      "downloads": 19621,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "librarian-bots/arxiv-metadata-snapshot",
+      "license": "cc0-1.0",
+      "downloads": 19616,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Yuri136/arxiv-papers",
+      "license": "mit",
+      "downloads": 14041,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "ChristophSchuhmann/1-sentence-level-gutenberg-en_arxiv_pubmed_soda",
+      "license": "not listed",
+      "downloads": 9335,
+      "filter_reason": "detail_match"
+    }
+  ],
+  "english_general": [
+    {
+      "id": "anisoleai/fineweb-tokenized",
+      "license": "odc-by",
+      "downloads": 977599,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "HuggingFaceFW/fineweb-edu",
+      "license": "odc-by",
+      "downloads": 802193,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "wikimedia/wikipedia",
+      "license": "cc-by-sa-3.0",
+      "downloads": 791648,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "HuggingFaceFW/fineweb",
+      "license": "odc-by",
+      "downloads": 514020,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "epfml/FineWeb-HQ",
+      "license": "odc-by",
+      "downloads": 495446,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "HuggingFaceFW/fineweb-2",
+      "license": "odc-by",
+      "downloads": 478123,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "roneneldan/TinyStories",
+      "license": "cdla-sharing-1.0",
+      "downloads": 406541,
+      "filter_reason": "detail_match"
+    },
+    {
+      "id": "Qdrant/FineWeb-10B",
+      "license": "odc-by",
+      "downloads": 92641,
+      "filter_reason": "detail_match"
+    }
+  ]
+}
