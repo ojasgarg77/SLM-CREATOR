@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import sys
+import math
 
 def precompute_rope(block_size,head_dim,base):
     # This function is the lookup table for cos and sin for every position from 0 to block_size-1.
@@ -202,6 +203,11 @@ class SLM(nn.Module):
         # We tie these weights together to drop memory usage and ensure a better and faster learning.(weight tying)
 
         self.apply(self._init_weights)
+
+        for name,param in self.named_parameters():
+            if name.endswith("out_proj.weight") or name.endswith("contraction_layer.weight"):
+                torch.nn.init.normal_(param,mean=0.0,std=0.02/math.sqrt(2*n_layers))
+
     def forward(self,idx,kv_caches=None,start_pos=0):
         # This function must be named forward as it is hardcoded in the PyTorchs internal layers to be named the same
         

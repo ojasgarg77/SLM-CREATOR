@@ -299,7 +299,7 @@ def download_txt_arxiv(download_dir:Path,query:str="cat:cs.LG AND 'neural networ
     return download_count
 
 
-if __name__=="__main__":
+def main():
     target_directory=Path(__file__).parent/"dataset"/"arxiv_texts"
     query_string=(
         '(cat:cs.LG OR cat:cs.NE OR cat:stat.ML) AND '
@@ -320,3 +320,6 @@ if __name__=="__main__":
         except ValueError:
             print("INVALID INPUT")
     download_txt_arxiv(target_directory,query=query_string,max_results=num_papers)
+
+if __name__=="__main__":
+    main()

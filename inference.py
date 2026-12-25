@@ -93,10 +93,22 @@ def load_model(checkpoint_path,device):
     model.eval()
     return model,checkpoint["config"]
 
-def sample_next_token(logits,temperature=0.8,top_k=50,top_p=0.9):
+def sample_next_token(logits,seen_ids,temperature=0.8,top_k=50,top_p=0.9,repetition_penalty=1.2):
     logits=logits[:,-1,:]
     if temperature<=0.0:
         return torch.argmax(logits,dim=-1,keepdim=True)
+
+    if repetition_penalty!=1:
+        generated_ids=seen_ids
+        if generated_ids is not None and len(generated_ids)>0:
+            unique_ids=torch.as_tensor(generated_ids,dtype=torch.long,device=logits.device).unique()
+            # .unique() strips out duplicated token ids and returns a 1D tensor of distinct tokens.
+            score=logits[:,unique_ids]
+
+            score=torch.where(score<0,score*repetition_penalty,score/repetition_penalty)
+
+            logits[:,unique_ids]=score
+
     logits=logits/temperature
     if top_k>0:
         top_vals,_=torch.topk(logits,min(top_k,logits.size(-1)))
@@ -121,15 +133,18 @@ def sample_next_token(logits,temperature=0.8,top_k=50,top_p=0.9):
     return torch.multinomial(probs,num_samples=1)
 
 @torch.inference_mode()
-def generate(model,tokenizer,prompt,device,config,max_new_tokens=200,temperature=0.8,top_k=50,top_p=0.9):
+def generate(model,tokenizer,prompt,device,config,max_new_tokens=200,temperature=0.8,top_k=50,top_p=0.9,repetition_penalty=1.2):
     prompt_ids=tokenizer.encode(prompt)
+    seen_ids=list(prompt_ids)
+
     max_new_tokens=min(max_new_tokens,config["block_size"]-len(prompt_ids))
     idx=torch.tensor([prompt_ids],dtype=torch.long,device=device) 
     logits,kv_caches=model(idx,kv_caches=[],start_pos=0)
 
     for step in range(max_new_tokens):
-        next_token=sample_next_token(logits,temperature=temperature,top_k=top_k,top_p=top_p)
+        next_token=sample_next_token(logits,seen_ids,temperature=temperature,top_k=top_k,top_p=top_p,repetition_penalty=repetition_penalty)
         token_id=next_token.item()
+        seen_ids.append(token_id)
 
         if token_id==tokenizer.special_to_id["<|endoftext|>"]:
             break
@@ -140,7 +155,7 @@ def generate(model,tokenizer,prompt,device,config,max_new_tokens=200,temperature
 if __name__=="__main__":
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer=BPETokenizer("tokenizer_core/merges.bin")
-    model,config=load_model("checkpoints/best_model.pt", device)
+    model,config=load_model("models/best_model.pt", device)
     for chunk in generate(model,tokenizer,"[title] ",device,config):
         print(chunk,end="",flush=True)
         

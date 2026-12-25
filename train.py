@@ -15,19 +15,19 @@ class ModelConfig:
     d_model:int=256
     block_size:int=512
     n_heads:int=8
-    n_layers:int = 6
+    n_layers:int=12
 
 
 @dataclass
 class TrainConfig:
     batch_size:int=32
     grad_accum_steps:int=2
-    max_steps:int=2400
-    max_learning_rate:int=6e-4
+    max_steps:int=5400
+    max_learning_rate:int=5e-4
     min_learning_rate:int=max_learning_rate/10
-    warmup_steps:int=100
-    eval_interval:int=200
-    eval_iters:int=20
+    warmup_steps:int=250
+    eval_interval:int=300
+    eval_iters:int=40
     weight_decay:float=0.1
 
 # batch_size - how many independent text sequences to process in parallel.
@@ -82,7 +82,8 @@ def estimate_loss(model,eval_iters,batch_size,block_size,device):
 
 
 def train(model,optimizer,model_config,train_config,device,bytes_per_token):
-    os.makedirs("checkpoints",exist_ok=True)
+    os.makedirs("models",exist_ok=True)
+    archive_old_models("models")
     best_val_loss=float("inf")
 
     model.train()
@@ -132,7 +133,7 @@ def train(model,optimizer,model_config,train_config,device,bytes_per_token):
                 "step":step,
                 "val_loss":best_val_loss},
                 
-                "checkpoints/best_model.pt"
+                "models/best_model.pt"
                     )
         
             synchronize_gpu(device)
@@ -174,9 +175,19 @@ def train(model,optimizer,model_config,train_config,device,bytes_per_token):
         "step":train_config.max_steps,
         "val_loss":best_val_loss},
         
-        "checkpoints/best_model.pt"
+        "models/best_model.pt"
             )        
-                    
+
+def archive_old_models(model_dir="models"):
+    models_directory=Path(model_dir)
+    best_path=models_directory/"best_model.pt"
+
+    if best_path.exists():
+        i=1
+        while (models_directory/f"best_model_old{i}.pt").exists():
+            i+=1
+        best_path.rename(models_directory/f"best_model_old{i}.pt")
+
 
 if __name__=="__main__":
     device="cuda" if torch.cuda.is_available() else "cpu"
