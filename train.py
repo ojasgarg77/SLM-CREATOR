@@ -13,7 +13,7 @@ from pathlib import Path
 class ModelConfig:
     vocab_size:int=9216
     d_model:int=256
-    block_size:int=512
+    block_size:int=768
     n_heads:int=8
     n_layers:int=12
 

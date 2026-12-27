@@ -133,24 +133,33 @@ def sample_next_token(logits,seen_ids,temperature=0.8,top_k=50,top_p=0.9,repetit
     return torch.multinomial(probs,num_samples=1)
 
 @torch.inference_mode()
-def generate(model,tokenizer,prompt,device,config,max_new_tokens=200,temperature=0.8,top_k=50,top_p=0.9,repetition_penalty=1.2):
+def generate(model,tokenizer,prompt,device,config,max_new_tokens=768,temperature=0.8,top_k=50,top_p=0.9,repetition_penalty=1.2):
     prompt_ids=tokenizer.encode(prompt)
+
+    prompt_ids=prompt_ids[-config["block_size"]:]
     seen_ids=list(prompt_ids)
+    start_pos=len(prompt_ids)
+    eos_id=tokenizer.special_to_id["<|endoftext|>"]
 
     max_new_tokens=min(max_new_tokens,config["block_size"]-len(prompt_ids))
     idx=torch.tensor([prompt_ids],dtype=torch.long,device=device) 
     logits,kv_caches=model(idx,kv_caches=[],start_pos=0)
 
-    for step in range(max_new_tokens):
-        next_token=sample_next_token(logits,seen_ids,temperature=temperature,top_k=top_k,top_p=top_p,repetition_penalty=repetition_penalty)
-        token_id=next_token.item()
-        seen_ids.append(token_id)
+    for _ in range(max_new_tokens):
 
-        if token_id==tokenizer.special_to_id["<|endoftext|>"]:
+        if start_pos>=config["block_size"]:
             break
 
+        next_token=sample_next_token(logits,seen_ids,temperature=temperature,top_k=top_k,top_p=top_p,repetition_penalty=repetition_penalty)
+
+        token_id=next_token.item()
+        if token_id==eos_id:
+            break
+
+        seen_ids.append(token_id)
         yield tokenizer.decode([token_id])
-        logits,kv_caches=model(next_token,kv_caches=kv_caches,start_pos=len(prompt_ids)+step)
+        logits,kv_caches=model(next_token,kv_caches=kv_caches,start_pos=start_pos)
+        start_pos += 1
 
 if __name__=="__main__":
     device = "cuda" if torch.cuda.is_available() else "cpu"
