@@ -325,7 +325,7 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - **Added `generate.py` interactive REPL runner and archived v1 baseline outputs in `docs/samples.md` (completing the `2026-12-15` split).**
   - **Reason:** Keeps terminal input/streaming loops out of `inference.py` and preserves reproducible v1 (`7.08M` parameter, `1.1590` val BPB) generation benchmarks before adding repetition penalties and scaling to v2.4
 
-## 2026-12-24 — Tokenizer & Docs Sync
+## 2026-12-24
 
 - **Decision:** Kept casing-preserved byte-level BPE (`NET_MERGES = 8,952`, vocabulary size `9,216`, IDs `0–9215`) instead of lowercasing the corpus, avoiding permanent loss of math/LaTeX and acronym distinctions (`\Delta` vs. `\delta`, scalar vs. matrix notation, `US` vs. `us`).
 - **Merge-count evaluation:** Reviewed `8,952` vs. `16,120` (and midpoint `12,536`); confirmed that the ~2× dataset jump (`44,331,193` train tokens vs. earlier `22,648,574`) drives training-time scaling far more than merge count, and `8,952` remains the cleanest efficiency choice for v1 on the 6 GB RTX 3050.
@@ -348,3 +348,11 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - **Reason:** `5,400` steps at `32,768` tokens/step covers ~4.0 epochs (`176.9M` tokens) of the `44.33M`-token corpus; slightly lower peak LR (`5e-4`) and longer warmup (`250` steps) stabilize the deeper 12-layer stack; `eval_iters = 40` reduces validation noise across the `3.10M`-token `val.bin`; and `archive_old_checkpoint` renames any existing `best_model.pt` (`best_model_old1.pt`, `best_model_old2.pt`, ...) at startup so previous runs are never overwritten.
 - **Implemented sign-aware `repetition_penalty` in `inference.py` (`sample_next_token` + `generate`) and archived expanded v1 samples in `docs/samples.md`.**
   - **Reason:** Applies `torch.where(score < 0, score * penalty, score / penalty)` across deduplicated prompt + generated token IDs (`seen_ids`) prior to temperature scaling, eliminating phrase loops (`"attention mechanism"`) and equation tautologies on small-model generations.
+
+## 2026-12-27
+
+- **Started implementing `specialization_matching/` (`dataset_matcher.py`, `choose_own.py`, and `datasets.json`), fulfilling the initial project pitch beyond the v1 arXiv-only scope.**
+  - **Reason:** Delivers on the core project promise of matching a user's domain specialization to the right training corpus rather than locking the pipeline to neural-network arXiv papers. `dataset_matcher.py` introduces four explicit dataset workflows (`1. AR5IV` wired to `download_arxiv_text.py`, `2. OWN_CHOICE` for local `.txt` files, `3. PICK_OWN` wired to `choose_own.py`, and `4. API_USE` with `NVIDIA_ROUTING_MODELS` tiers configured for LLM-assisted dataset discovery).
+
+- **Built `choose_own.py` as a zero-dependency, OSINT-inspired CLI catalog browser over `datasets.json`.**
+  - **Reason:** Modeled after lightweight OSINT terminal reconnaissance tools—featuring hierarchical tree navigation (`ROOT ──▶ category ──▶ dataset`), instant `/<term>` pivoting across category names, dataset IDs, and licenses, and single-key actions to open links (`o`) or copy IDs (`c`), URLs (`u`), and `huggingface-cli` commands (`d`) directly to the OS clipboard (`clip`, `pbcopy`, `wl-copy`/`xclip`/`xsel`) using only Python's standard library.
