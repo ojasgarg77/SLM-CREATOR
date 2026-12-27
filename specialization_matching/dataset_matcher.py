@@ -45,11 +45,11 @@ def ar5iv_path():
     from download_arxiv_text import main
     main()
 
-def own_choice_dataset():
-    path_to_datasets=Path("dataset.json")
+def pick_own_choice_dataset():
+    path_to_datasets=Path(__file__).resolve().parent/"datasets.json"
 
     if not path_to_datasets.exists():
-        print("DATASET.JSON DOESNT EXIST.")
+        print("DATASETS.JSON DOESNT EXIST.")
         sys.exit(1)
 
     from choose_own import main
@@ -60,7 +60,7 @@ if __name__=="__main__":
     if choice=="AR5IV":
         print("\nSTART DOWNLOADING AR5IV PAPERS.\n")
         ar5iv_path()
-    if choice=="OWN_CHOICE":
-        own_choice_dataset()
+    if choice=="PICK_OWN":
+        pick_own_choice_dataset()
     else:
         pass

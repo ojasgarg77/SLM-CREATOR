@@ -6,6 +6,7 @@ fn test_tokenizer_effectiveness_and_tags(){
     if !Path::new("merges.bin").exists(){
         println!("STARTING BPE....\n\n");
         bpe(&dataset_contents);
+
     }else{
         println!("FOUND EXISTING merges.bin. SKIPPING BPE TRAINING.\n");
     }
@@ -19,12 +20,14 @@ fn test_tokenizer_effectiveness_and_tags(){
     println!("STARTING SAMPLE & STRUCTURAL TAG TESTS\n");
     let sample="[title] attention [abstract] neural networks [cite] [body] [section] intro [eq] $x=y$ [proof] done <|endoftext|>";
     let ids=tokenizer.encode(sample);
+
     println!("SAMPLE: {:?}",sample);
     println!("TOKEN IDS ({} tokens): {:?}",ids.len(),ids);
 
     let decoded=tokenizer.decode(&ids).unwrap();
     assert_eq!(sample,decoded);
     for expected_id in 256..=263u16{
+
         assert!(
             ids.contains(&expected_id),
             "MISSING SPECIAL TOKEN ID {} IN SAMPLE",
@@ -67,6 +70,7 @@ fn test_tokenizer_effectiveness_and_tags(){
         for (tag_str,tag_id) in special_tags{
             let actual=case_ids.iter().filter(|&&id|id==tag_id).count();
             let expected=case_str.matches(tag_str).count();
+
             assert_eq!(
                 actual,expected,
                 "TAG COUNT MISMATCH FOR {} ON: {:?}",
@@ -86,6 +90,7 @@ fn test_tokenizer_effectiveness_and_tags(){
     }
 
     if let Ok(mut entries)=fs::read_dir("../dataset/arxiv_texts"){
+
         let mut total_bytes=0usize;
         let mut total_tokens=0usize;
         let mut files_checked=0usize;
@@ -95,11 +100,13 @@ fn test_tokenizer_effectiveness_and_tags(){
             if path.is_file() && path.extension().and_then(|s|s.to_str())==Some("txt")
                 && let Ok(text)=fs::read_to_string(&path){
                     let paper_ids=tokenizer.encode(&text);
+
                     assert!(
                         paper_ids.iter().all(|&id|(id as usize)<max_vocab_id),
                         "OUT-OF-VOCAB ID IN PAPER: {:?}",
                         path
                     );
+
                     assert_eq!(
                         text,
                         tokenizer.decode(&paper_ids).unwrap(),
@@ -107,6 +114,7 @@ fn test_tokenizer_effectiveness_and_tags(){
                         path
                     );
                     for (tag_str,tag_id) in special_tags{
+
                         assert_eq!(
                             paper_ids.iter().filter(|&&id|id==tag_id).count(),
                             text.matches(tag_str).count(),
@@ -115,6 +123,7 @@ fn test_tokenizer_effectiveness_and_tags(){
                             path
                         );
                     }
+
                     total_bytes+=text.len();
                     total_tokens+=paper_ids.len();
                     files_checked+=1;
@@ -139,6 +148,7 @@ fn test_tokenizer_effectiveness_and_tags(){
 
 #[test]
 fn test_train_and_val_bins(){
+
     assert!(
         Path::new("merges.bin").exists(),
         "merges.bin NOT FOUND. RUN `cargo run` FIRST TO GENERATE DATASET BINARIES."
@@ -155,6 +165,7 @@ fn test_train_and_val_bins(){
     let load_u16_bin=|path:&str|->(usize,Vec<u16>){
         let raw_bytes=fs::read(path).unwrap_or_else(|_|panic!("FAILED TO READ {}",path));
         let byte_len=raw_bytes.len();
+
         assert_eq!(
             byte_len%2,
             0,
@@ -164,6 +175,7 @@ fn test_train_and_val_bins(){
         );
 
         let ids:Vec<u16>=raw_bytes
+        
             .as_chunks::<2>()
             .0
             .iter()
