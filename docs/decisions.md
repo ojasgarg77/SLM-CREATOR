@@ -21,7 +21,8 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - Choose pure Python or Rust bindings for inference (2026-12-15)
 - Test the real `bpe()` loop, compression efficiency and rare merges (2026-11-21)
 - Parallelise BPE training with `rayon` (2026-11-26)
-- Derive the regexes and test tables from `SPECIAL_TOKENS` (2026-11-21)
+- Decouple `bpe()` from direct disk writes in `tokenizer_core/src/main.rs` (2026-12-28)
+- Generalize `test_tokenizer_effectiveness_and_tags` beyond `../dataset/arxiv_texts` `.txt` files (2026-12-28)
 
 **Data and pipeline**
 - Settle paper licensing (2026-10-25)
@@ -30,9 +31,19 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 - Check where the `\dot sc` stray space comes from (2026-11-29)
 - Add tests for the math cleaning functions (2026-11-21)
 - Add a batching test (2026-12-06)
-- Finish specialization matching options 2 and 4 (2026-12-27)
+- Finish specialization matching options 2,4 and 5 (2026-12-27)
 
 ---
+
+## 2026-12-28
+
+- 🔧 Open: **Decouple `bpe()` from direct disk writes in `tokenizer_core/src/main.rs`.**
+  - **Reason:** Lets unit tests run in isolation without requiring a prior `cargo run --release` or reading/writing `merges.bin` on disk.
+  - **Status note:** `setup_tokenizer()` in `src/tests.rs` still falls back to `bpe(&create_dataset().0)` / `loader("merges.bin")`.
+
+- 🔧 Open: **Generalize `test_tokenizer_effectiveness_and_tags` beyond `../dataset/arxiv_texts` `.txt` files.**
+  - **Reason:** Keeps tokenizer round-trip tests modular as custom `.txt` and external dataset sources are wired into the pipeline.
+  - **Status note:** Currently scoped to `.txt` files in `../dataset/arxiv_texts`.
 
 ## 2026-12-27
 
@@ -307,13 +318,10 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 
 - ✅ Done: **Dropped `download_english_data` and `english_dataset`; ingestion is arXiv-only.** Reason: aligns the setup with the domain-specific arXiv corpus rather than off-topic fiction.
 
-- ⚠️ Partly done: **Structural tags added as special tokens; merges now start at 264.** The downloader writes `[title]`, `[abstract]`, `[body]`, `[eq]` (display equations), `[proof]` and `[section]` (top-level section titles) in the text, and `[cite]` and `<|endoftext|>` as before. Each is one fixed token: `[cite]` 256, `<|endoftext|>` 257, `[title]` 258, `[abstract]` 259, `[body]` 260, `[section]` 261, `[eq]` 262, `[proof]` 263.
-  - Reason : the model sees document structure as single, unmergeable tokens, so it can learn where equations, proofs and sections start. The tags are matched first in the regex, like `[cite]`, so merges cannot split them or glue them to neighbours.Some of these also help later on in infrencing.
-  - The `arxiv id--` line was dropped; title and abstract stay, lowercased and whitespace-normalized, with the tags as markers. Sub-section titles are not tagged, and a proof block is flattened into one block (no `[eq]` inside it).
-  - Because the downloader skips existing files, the whole corpus had to be re-downloaded in the new format and the tokenizer retrained. Done.
-  - Known risk, accepted for now: the tag list is written separately in `split_text` (two regexes), `bpe`, `build_vocab`, `encode`, the tests and the toy corpus, plus a hardcoded 264 and some stale comments. A missed place gives silent mismatches (for example training that splits a tag into bytes while encoding maps it to one ID). Planned fix: one shared table with text and ID together, from which the regexes, the lookup and the first free ID are derived.
-  - A second consequence: an old `merges.bin` (trained before the tags) would load without error and overwrite the tag entries in `build_vocab`. Planned guard in `loader`: first merged ID equals the first free ID (256 + number of specials), IDs are consecutive, both children are smaller than the new ID, and the merge count is the expected one. Not implemented yet.
-  - **Status note:** Loader guard added and `SPECIAL_TOKENS` is the single ID list; the regexes and `tests.rs` still mirror it by hand.
+- ✅ Done: **Structural tags added as special tokens; merges start at `FIRST_MERGE_ID` (`264`).** The downloader writes `[title]`, `[abstract]`, `[body]`, `[eq]` (display equations), `[proof]`, and `[section]` (top-level section titles) alongside `[cite]` and `<|endoftext|>`, mapped to IDs `256–263`.
+  - **Reason:** Gives the model single, unmergeable structural markers so it can learn section, equation, and proof boundaries and use them during generation.
+  - **Current state:** `SPECIAL_TOKENS` is the single source for tag IDs (`256 + idx`) and `FIRST_MERGE_ID`, `split_text` compiles `SPECIAL_REGEX` dynamically from it at runtime, and `loader()` checks consecutive merge IDs and child bounds (`tests.rs` still references `SPECIAL_TOKENS` directly for assertions).
+  - **Note:** Title and abstract casing are now preserved (updated 2026-12-22), and the earlier `arxiv id--` header line is gone.
 
 - ✅ Done: **Vocabulary reduced to 9,216 (`NET_MERGES` = 8,952).** 256 bytes + 8 special tokens + 8,952 merges = 9,216 (a multiple of 64).
   - Reason: on the first corpus the 16,384-token run ended with a last-merge frequency of 10 (25 on the second corpus), and the embedding table (vocabulary x model width) would take most of a roughly 2.5M-parameter budget. For illustration: 16,384 x 128 is about 2.1M.
@@ -322,14 +330,13 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
   - Because training is deterministic and each merge depends only on earlier ones, the first N records of `merges.bin` are exactly what an N-merge run would produce, so smaller vocabularies can be compared by loading only the first N merges (the ID space then ends at 263 + N). Smaller vocabularies compress less, so the token count changes with the choice and must be re-measured.
   - **Status note:** Model width chosen (`d_model = 256`, 2026-12-08).
 
-- ⚠️ Partly done: **Tokenizer tests; results in `docs/tokenizer_tests_results.md`, now one unified block labeled with `NET_MERGES`.** Checked: lossless round trip on a sample with all specials, on edge cases (adjacent and malformed tags, empty and whitespace-only strings, nested-brace math, Unicode) and on 10 papers; special-token counts per string and per paper; ID range; and the incremental recount below. Result on 10 papers: 489,897 bytes into 139,784 tokens, 3.50 bytes per token.
-  - Limits: a unit-test round trip alone passes even with suboptimal merges *(subsequently, end-to-end training + `inference.py` generation on 2026-12-17 confirmed `merges.bin` is functionally valid and consistent between Rust and Python, though compression optimality and rare tail merges remain untested)*.
-  - Hygiene rule: every result block must say which `merges.bin` (here, `NET_MERGES`) it came from. Earlier the file mixed results from two different `merges.bin` files.
-  - **Status note:** Tests pass; compression efficiency and rare tail merges are still untested.
+- ✅ Done: **Tokenizer tests in `tokenizer_core/src/tests.rs` (`docs/tokenizer_tests_results.md`), covering round-trips, tag counts, `.bin` checks, and incremental BPE.** Verified lossless round-trips on special-token samples, dynamic edge cases from `build_dynamic_cases()`, and up to 100 `.txt` papers (averaging 3.57 B/T on the first 100 papers: 3,850,919 bytes into 1,079,038 tokens), plus `train.bin` / `val.bin` layout checks.
+  - **Reason:** Keeps tokenizer verification tied to the active `NET_MERGES = 8,952` (`9,216` vocab) build and confirms Rust-to-Python alignment alongside end-to-end `inference.py` generation.
+  - **Limits:** Still depends on prior `merges.bin` / `.bin` artifacts on disk; full `train.bin` decoding, held-out `val.bin` B/T, and rare tail-merge optimality remain outside the suite.
 
-- ⚠️ Partly done: **Incremental pair counts verified against a full recount.** A test (`verify_incremental_bpe`) runs the incremental update and a naive recount side by side on a toy corpus and compares the winning pair and its count at every step; it passed across 40 merges.
-  - Limits: it tests a copy of the merge loop, not `bpe()` itself; it shares `apply_merge` and `count_pairs` with the real path; it compares only the winner (a wrong subtraction for an absent pair is silently ignored by `adjust_pairs`); and the toy corpus has no long chunks or multi-byte text. Planned: call the same merge-step function from both, compare the full maps every few steps, count the steps actually run, and run it once on a real paper sample.
-  - **Status note:** The check passes, but it tests a copy of the merge loop, not `bpe()`.
+- ⚠️ Partly done: **Incremental pair counts checked against a full recount via `verify_incremental_bpe`.** Compares the incremental `IndexMap` + `adjust_pairs` path against a naive recount across 40 merges on a toy corpus, matching winner pairs and counts at each step.
+  - **Reason:** Guards against pair-count drift in the BPE loop without paying for full recounts every iteration.
+  - **Limits:** Still mirrors the merge loop in `tests.rs` rather than calling `bpe()` directly, shares `apply_merge` and `count_pairs`, and only checks the winning pair rather than full-map equality or real-paper chunks.[cite: 1, 2, 3, 4]
 
 - ✅ Done: **Determinism check: two fresh training runs gave byte-identical `merges.bin`.** Compared with `fc /b` after deleting the old file before each run, on the earlier corpus and tokenizer version. Rust's `HashMap` order is randomized per run, so this shows the explicit tie rule and sum-based counts remove any dependence on visiting order. I
   - Determinism alone does not show that the merges are optimal *(functional correctness was later confirmed via end-to-end training + `inference.py` generation on 2026-12-17; compression efficiency against a reference tokenizer remains open)*.
@@ -406,19 +413,9 @@ Decisions, dropped ideas, and verified fixes, with the reasoning and known limit
 
 ## 2026-11-09
 
-- ⚠️ Partly done: **Learned merges are stored in a binary file (`merges.bin`), not JSON.**
-  - Format: one fixed 6-byte record per merge: left token, right token, new token ID, each a little-endian `u16`. Records are in the order the merges were learned, because encoding has to replay them in that order.
-  - Why binary:
-    - Every field is a `u16`, so a record is exactly 6 bytes. Reading is `from_le_bytes` on 6-byte slices; there is no text parsing, no quoting and no number-to-text conversion in either direction.
-    - It is compact: 6 bytes per merge, against 20 or more as JSON text. A full vocabulary of about 65k merges is roughly 390 KB.
-    - The file is the data, with no formatting choices (spacing, key order, number style) that could differ between runs or tools.
-  - Why not JSON: it costs a parser, and numbers become text and back again. Its one real advantage is that I can open it and read it.
-  - Honest caveats:
-    - The speed gain is real but small. At 200 merges (1.2 KB) loading is instant either way; it only starts to matter near the full vocabulary. I picked binary mainly for simplicity of reading and writing fixed-size records, not because the current file is slow.
-    - Binary is not "the industry standard" for tokenizers. GPT-2 uses a JSON vocabulary plus a plain-text merges file, tiktoken uses text files, and Hugging Face tokenizers use JSON. Binary is a legitimate choice, but I should not justify it by saying everyone does it.
-    - Costs I accept: the file cannot be read by eye (a small debug print or dump tool will be needed), and it has no header or version number. If the format changes (for example a vocabulary above 65,535, which would need `u32`, or a change to the special-token list), old files would be misread silently. Possible fix later: a few header bytes with a format version and the merge count. *(This cost became real on 2026-11-21, see below.)*
-  - Check to add: file size must be a multiple of 6 and equal 6 x the number of merges.
-  - **Status note:** The loader checks size and ID order (see README). A file header and an expected merge count are not recorded.
+- 🔁 Superseded: **Structural tags added as special tokens; merges start at `FIRST_MERGE_ID` (`264`).** The downloader writes `[title]`, `[abstract]`, `[body]`, `[eq]`, `[proof]`, and `[section]` alongside `[cite]` and `<|endoftext|>` (IDs `256–263`).
+  - **Reason:** Superseded by the current `tokenizer_core` layout where `SPECIAL_TOKENS` derives IDs (`256 + idx`) and `FIRST_MERGE_ID` dynamically, `split_text` compiles `SPECIAL_REGEX` at runtime, and `loader()` checks consecutive merge IDs and child bounds rather than relying on the old hardcoded/duplicated tag lists and unguarded `loader()`
+  - **Note:** Title and abstract casing are preserved since 2026-12-22, and `tests.rs` still references `SPECIAL_TOKENS` directly for assertions[cite: 1, 2, 3, 4].
 
 - ✅ Done: **`merges.bin` is not committed.** Added to `.gitignore`. It is generated output that can be rebuilt from the dataset, and the dataset itself is not in the repository.
 

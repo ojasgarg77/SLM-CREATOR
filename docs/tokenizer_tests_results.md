@@ -1,6 +1,6 @@
 # Tokenizer Tests & Results
 
-The test code lives in `tokenizer_core/src/tests.rs` (declared in `main.rs` with `#[cfg(test)] mod tests;`). It is not copied here, so there is only one version to keep up to date.
+The test code lives in [`tokenizer_core/src/tests.rs`](../tokenizer_core/src/tests.rs) (declared in [`main.rs`](../tokenizer_core/src/main.rs) with `#[cfg(test)] mod tests;`). It is not copied here, so there is only one version to keep up to date.
 
 ## How to run
 
