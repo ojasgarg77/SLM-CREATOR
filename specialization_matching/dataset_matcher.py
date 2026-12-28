@@ -16,7 +16,8 @@ DATASET_CHOICES={
     "1":"AR5IV",
     "2":"OWN_CHOICE",
     "3":"PICK_OWN",
-    "4":"API_USE"
+    "4":"API_USE",
+    "5":"OWN_MODEL"
 }
 
 def dataset_choice():
@@ -26,6 +27,7 @@ def dataset_choice():
             2.  ANY TXT FILES, OF YOUR CHOICE
             3.  PICK ON YOUR OWN FROM THE CHOICES WE OFFER
             4.  UNSURE?, CHAT WITH AN AI TO FIGURE IT OUT (API KEY REQUIRED)
+            5.  WANT TO CHAT WITH A MODEL TRAINED ON CONSUMER HARDWARE USING THIS SAME PROJECT?
             """).strip().upper()
 
         if choice in DATASET_CHOICES:

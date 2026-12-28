@@ -17,6 +17,8 @@ const SPECIAL_TOKENS: &[&str]=&[
     "[proof]",        
 ];
 
+const FIRST_MERGE_ID:u16=256+SPECIAL_TOKENS.len() as u16;
+
 fn get_special_id(token: &str)->Option<u16>{
     SPECIAL_TOKENS
         .iter()
@@ -103,16 +105,22 @@ fn adjust_pairs(pair_count:&mut IndexMap<(u16,u16),usize>,pair:(u16,u16),delta:i
 
 fn split_text(text: &str)->Vec<&str>{
 
-    static SPECIAL_REGEX:OnceLock<Regex>=OnceLock::new();
+    static SPECIAL_REGEX:OnceLock<Option<Regex>>=OnceLock::new();
     static CLEAN_TEXT_REGEX:OnceLock<Regex>=OnceLock::new();
     //static tells the OS to store the regex pattern in the RAM until the entire program exists.
     //OnceLock allows only one thread of the CPU to write into the RAM the very first time and then lock it forever there.
 
-    let special_regex=SPECIAL_REGEX.get_or_init(|| 
-        {Regex::new(r"<\|endoftext\|>|\[cite\]|\[title\]|\[abstract\]|\[body\]|\[section\]|\[eq\]|\[proof\]").unwrap()
-    }); 
-    let clean_text_way=CLEAN_TEXT_REGEX.get_or_init(|| 
-        {Regex::new(r"<\|endoftext\|>|\[cite\]|\[title\]|\[abstract\]|\[body\]|\[section\]|\[eq\]|\[proof\]|\$| ?\p{L}+| ?\p{N}+|[^\s\p{L}\p{N}$]+|\s+").unwrap()
+    let special_regex=SPECIAL_REGEX.get_or_init(|| {
+        if SPECIAL_TOKENS.is_empty(){
+            None
+        } else {
+            let escaped:Vec<String>=SPECIAL_TOKENS.iter().map(|t| regex::escape(t)).collect();
+            Some(Regex::new(&escaped.join("|")).unwrap())
+        }
+    });
+
+    let clean_text_way=CLEAN_TEXT_REGEX.get_or_init(|| {
+        Regex::new(r"\$| ?\p{L}+| ?\p{N}+|[^\s\p{L}\p{N}$]+|\s+").unwrap()
     });
     //These 2 specific line is the heart of the entire code. it tells the computer whr to chop the string into smaller units.
     //It is important to note that i did consider fancy-regex over normal regex as used in tiktoken to account for backtracking of tokens but considering the effeciency trade-off i went with standard regex.
@@ -122,22 +130,20 @@ fn split_text(text: &str)->Vec<&str>{
     let mut clean_text: Vec<&str>=Vec::new();
     let mut last_idx=0;
 
-    for mat in special_regex.find_iter(text) {
-        let text_segment=&text[last_idx..mat.start()];
-        if !text_segment.is_empty(){
-            for sub_mat in clean_text_way.find_iter(text_segment){
-                clean_text.push(sub_mat.as_str());
+    if let Some(re)=special_regex{
+        for mat in re.find_iter(text) {
+            let text_segment=&text[last_idx..mat.start()];
+            if !text_segment.is_empty(){
+                clean_text.extend(clean_text_way.find_iter(text_segment).map(|m| m.as_str()));
             }
+            clean_text.push(mat.as_str());
+            last_idx = mat.end();
         }
-        clean_text.push(mat.as_str());
-        last_idx = mat.end();
     }
 
     let remaining_segment=&text[last_idx..];
     if !remaining_segment.is_empty(){
-        for sub_mat in clean_text_way.find_iter(remaining_segment){
-            clean_text.push(sub_mat.as_str());
-        }
+        clean_text.extend(clean_text_way.find_iter(remaining_segment).map(|m| m.as_str()));
     }
     clean_text    
 }
@@ -165,7 +171,7 @@ fn apply_merge(token:&[u16],target_pair:(u16, u16),new_id:u16)->Vec<u16>{
     merged_chunk 
 } 
 
-fn bpe(text: &str){
+fn count_chunks(text:&str)->Vec<(Vec<u16>,usize)>{
     let clean_text=split_text(text);
 
     let mut chunk_counts:HashMap<Vec<u16>,usize>=HashMap::new();
@@ -174,28 +180,33 @@ fn bpe(text: &str){
     //This helps us sandbox everything in its private sandbox. 
 
     for chunk in &clean_text{
-        let byte_tokens:Vec<u16>=if let Some(special_id)=get_special_id(chunk){
-            vec![special_id]
-        }else{
-            chunk.as_bytes().iter().map(|&b| b as u16).collect()
+        let byte_tokens:Vec<u16>=get_special_id(chunk).map_or_else(
+            ||chunk.bytes().map(u16::from).collect(),
             //The function .as_bytes() performs an O(1) operation and treats string silently and directly in u8 bytes
             //Because UTF-8 strings are already valid byte arrays in memory, this requires zero allocation or string copy.
             //Then we convert the u8 parts into u16 as u8 is very small ending at around 255.
             //The .collect() function is the most important part as it transforms an iterator---"chunk.as_bytes().iter().map(|&b| b as u16)",accomplished by .iter()
             //This iterator is then converted into a concrete collection.
             //It forces the iterator to execute,process the elements and gathers them in the desired data structure which is Vector in this context.
-        };
+
+            |id|vec![id],
+        );
         *chunk_counts.entry(byte_tokens).or_insert(0)+=1
     }
 
-    let mut tokenized_chunks:Vec<(Vec<u16>,usize)>=chunk_counts.into_iter().collect();
+    chunk_counts.into_iter().collect()
     //To avoid processing duplicate text blocks repeatedly, 
     //I first groups identical token sequences into a HashMap alongside their occurrence frequencies.
     //I then converts that hash map into a vector of tuples (Vec<u16>, usize). 
     //This vector represents the entire text corpus broken down into unique, weighted token sequences.
+}
 
-    let mut next_token_id:u16=256+SPECIAL_TOKENS.len() as u16;
-    //We chose 264 for new merged tokens as avoids overlapping with any pre existing characters or special tokens.
+
+fn bpe(text: &str){
+    let mut tokenized_chunks=count_chunks(text);
+
+    let mut next_token_id:u16=FIRST_MERGE_ID;
+    //We chose FIRST_MERGE_ID for new merged tokens as avoids overlapping with any pre existing characters or special tokens.
     //ID(s)-
     //(0-255)->ASCII/UTF-8 characters
     //256 to 263 for special tokens.
@@ -284,7 +295,7 @@ fn loader(file_path:&str)->Vec<((u16,u16),u16)> {
         "CORRUPTED BINARY FILE. FLIE SIZE({} BYTES) ISNT A MULTIPLE OF 6",
         net_bytes.len()
     );
-    let mut expected_id = 256 + SPECIAL_TOKENS.len() as u16;
+    let mut expected_id=FIRST_MERGE_ID;
     let mut merges=Vec::with_capacity(NET_MERGES as usize);
     //This vector represents the entire history of all the iterations.
 
@@ -345,7 +356,7 @@ impl Tokenizer{
             if let Some(special_id)=get_special_id(chunk){
                 return vec![special_id];
             }
-            let mut byte_tokens:Vec<u16>=chunk.as_bytes().iter().map(|&b| b as u16).collect();
+            let mut byte_tokens:Vec<u16>=chunk.bytes().map(u16::from).collect();
             while byte_tokens.len()>=2{
                 let mut best_merge:Option<((u16,u16),u16)>=None;
                 for pair in byte_tokens.windows(2){
@@ -367,6 +378,7 @@ impl Tokenizer{
             byte_tokens
         }).collect()
     }
+
 
     fn decode(&self,ids:&[u16])->Result<String,String>{
         let mut bytes:Vec<u8>=Vec::with_capacity(ids.len()*4);
