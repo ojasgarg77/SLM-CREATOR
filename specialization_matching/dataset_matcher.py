@@ -1,16 +1,6 @@
 import os
-# from datasets import load_dataset
-# from langchain_openai import ChatOpenAI
-# from dotenv import env
 from pathlib import Path
 import sys
-
-NVIDIA_ROUTING_MODELS={
-    "Dedicated_Routers":["nvidia/nemotron-3.5-decision-8b","perplexity-ai/pplx-decider-v1.3"],
-    "Fast_Structured_Chat":["nvidia/nemotron-3.5-bolt-e4b","nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"],
-    "Deep_Reasoning":["nvidia/nemotron-3-ultra-550b-a55b","moonshotai/kimi-k3.1-pro","stepfun-ai/step-5-preview"],
-    "General_Multimodal":["nvidia/nemotron-3.5-super-vl-120b-a12b","z-ai/glm-5.3-flash","minimaxai/minimax-m3.1-flash","poolside/laguna-xs-2.1","thinkingmachines/inkling-2-mini","thinkingmachines/inkling-2-small"]
-    }
 
 DATASET_CHOICES={
     "1":"AR5IV",
@@ -57,12 +47,29 @@ def pick_own_choice_dataset():
     from choose_own import main
     main()
 
+def api_use_path():
+    input("THIS STEP REQUIRES EXTRA DEPENDENCIES AND AN EXTERNAL OPENROUTER/NVIDIA API KEY. \nPRESS ENTER TO CONTINUE.")
+    import importlib.util
+    API_USE_DIR=Path(__file__).resolve().parent/"api_use"
+    env_exists=(API_USE_DIR/".env").is_file()
+    deps_installed=importlib.util.find_spec("langchain_openai") is not None and importlib.util.find_spec("dotenv") is not None
+
+    if not env_exists or not deps_installed:
+        print("[INFO] First-time API_USE setup required. Running setup...")
+        from api_use.setup import main as run_api_setup
+        run_api_setup()
+
+    from api_use.orchestrator import main 
+    main()
+
 if __name__=="__main__":
     choice=dataset_choice()
     if choice=="AR5IV":
         print("\nSTART DOWNLOADING AR5IV PAPERS.\n")
         ar5iv_path()
-    if choice=="PICK_OWN":
+    elif choice=="PICK_OWN":
         pick_own_choice_dataset()
+    elif choice=="API_USE":
+        api_use_path()
     else:
         pass
