@@ -44,9 +44,9 @@ I do not own a GPU for my primary development environment. Real training and ben
   - **Cleanup & quarantine:** `math_cleaner.py` strips pure math-font wrappers (`\mathrm`, `\mathbf`, `\mathit`), repairs split/glued macros via `pylatexenc`'s macro database, fixes `\ldot s` -> `\ldots`, and normalizes operator spacing. `download_arxiv_text.py` retries HTTP `429`/5xx errors, skips existing/quarantined IDs, and routes figure internals (`lx@`, `lxSVG`, `\pgf`), partial conversions (`<= 1,500` chars, `< 2` sections, or `< 8` blocks), or squished text to `dataset/arxiv_texts_quarantine/` (see [docs/decisions.md](docs/decisions.md), 2026-11-29 & 2026-12-18).
 
 - 🔧 **Specialization matching (`specialization_matching/`)**:
-  - **Dataset router (`dataset_matcher.py`):** Brings the initial project pitch beyond the v1 arXiv-only scope with an interactive 5-option entry point (`1. AR5IV` wired to `download_arxiv_text.py`, `2. OWN_CHOICE` for local `.txt` files, `3. PICK_OWN` wired to `choose_own.py`, and `4. API_USE` for AI-assisted dataset selection with `NVIDIA_ROUTING_MODELS` tiers configured, `5. OWN_MODEL` pulls published models trained by me from hugging face).
+   - **Dataset router (`dataset_matcher.py` & `api_use/`):** Connects Options `1` (`AR5IV` -> `download_arxiv_text.py`), `3` (`PICK_OWN` -> `choose_own.py`), and `4` (`API_USE` -> `api_use/orchestrator.py`). Selecting Option `4` checks for `api_use/.env` and LangChain packages, auto-running `api_use/setup.py` on first launch before routing between OpenRouter and NVIDIA model pools (`api_use/config.py`).
   - **OSINT-inspired Hugging Face catalog browser (`choose_own.py` + `datasets.json`):** Zero-dependency standard-library terminal UI modeled after lightweight OSINT reconnaissance tools—supporting tree navigation (`ROOT ──▶ category ──▶ dataset`), live `/<term>` pivoting across category names, dataset IDs, and licenses, download-count formatting, one-key browser opening (`o`), and cross-platform clipboard copy for dataset IDs (`c`), URLs (`u`), and `huggingface-cli download` commands (`d`).
-  - **In progress:** Connecting Option `2` (`OWN_CHOICE` custom `.txt` ingestion) and Option `4` (`API_USE` LLM routing + automated dataset download) and Option `5` into `tokenizer_core` and the unified `main.py` orchestrator.
+  - **In progress:** Finishing the LLM dataset-selection loop inside `api_use/orchestrator.py` and wiring `OWN_CHOICE` (Option `2`), `API_USE` downloads (Option `4`), and `OWN_MODEL` (Option `5`) into `tokenizer_core` and `main.py`.
 
 - ✅ **Tokenizer** (`tokenizer_core`, Rust, `src/main.rs` plus `src/tests.rs`): byte-level BPE trained from scratch.
   - **IDs & vocabulary (`u16`):** `0–255` raw bytes; specials `[cite]` `256`, `<|endoftext|>` `257`, `[title]` `258`, `[abstract]` `259`, `[body]` `260`, `[section]` `261`, `[eq]` `262`, `[proof]` `263`; learned merges starting at `FIRST_MERGE_ID` (`264`) in merge order. `NET_MERGES = 8,952` yields a **9,216-token vocabulary** (the `u16` ceiling is `65,536-SPECIAL_TOKENS.len()` merges).
@@ -117,6 +117,8 @@ source .venv/bin/activate # Linux / macOS
 VS Code / Cursor users: a `.vscode/settings.json` is included in the repository so new integrated terminals automatically activate `.venv` once created.
 
 `requirements.txt` has `uv`, `regex`, `arxiv`, `requests`, `beautifulsoup4`, and `pylatexenc`. NumPy is also needed by `dataset_reader.py` (it normally comes with `torch`). On Windows, installing `torch` via `uv` with `--torch-backend=auto` ensures CUDA wheels are selected automatically instead of PyPI's CPU-only default build. (`architecture.py` only imports torch after a dedicated GPU is detected, so hardware scanning works even before PyTorch is installed.)
+
+Optional AI routing dependencies (`langchain-openai`, `python-dotenv`, and `pydantic`) are isolated inside `specialization_matching/api_use/requirements.txt` and installed on demand—along with generating `api_use/.env`—the first time you select Option `4` in `dataset_matcher.py`.
 
 ## Building the Rust programs
 
