@@ -367,6 +367,7 @@ impl Tokenizer{
                             //This line handles the cases if best merge is none than it returns true.
                             //If best merge pair is something else it ignores the pair and runs merged_id<best_id and returns true only if the new pair has a smaller merged_id.
                             //Signifying it was learned during training.
+                            
                             best_merge=Some((p, merged_id));
                         }
                 }
