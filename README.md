@@ -176,7 +176,9 @@ cargo test --release -- --nocapture
 
 ## Contributing
 
-Contributions are welcome! Single-GPU NVIDIA paths are verified on an RTX 3050 laptop, while community testing is open for **multi-GPU index matching** and **AMD GPUs** (`amd-smi`, `rocm-smi`). If you have one of those setups, run `architecture.py` and report your OS, GPU model, power state, and console output. Tracking issue: **[Issue #1: Help Needed: Live testing & validation of GPU detection paths (NVIDIA/AMD)](https://github.com/ojasgarg77/SLM-CREATOR/issues/1#issue-6224761352)**. For other bugs, documentation fixes or dataset cleaning improvements, feel free to open an issue or a pull request.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request (note: PRs must be human-reviewed, comment out replaced code rather than deleting it outright, and documentation-only changes should be opened as issues rather than PRs).
+
+Single-GPU NVIDIA paths are verified on an RTX 3050 laptop, while community testing is open for **multi-GPU index matching** and **AMD GPUs** (`amd-smi`, `rocm-smi`). If you have one of those setups, run `architecture.py` and report your OS, GPU model, power state, and console output. Tracking issue: **[Issue #1: Help Needed: Live testing & validation of GPU detection paths (NVIDIA/AMD)](https://github.com/ojasgarg77/SLM-CREATOR/issues/1#issue-6224761352)**. For bugs, `tokenizer_core`/pipeline improvements, or dataset cleaning fixes, feel free to open an issue or a pull request.
 
 ## License
 
