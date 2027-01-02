@@ -15,8 +15,9 @@ tokenizer_core/merges.bin
 tokenizer_core/train.bin
 tokenizer_core/val.bin
 
-specialization_matching/api_use/.env
+.env
 specialization_matching/json_file_creator.py
+hf_downloads
 
 tests.py
 docs/to_do.md
