@@ -224,7 +224,7 @@ def dataset_tokens()->int:
     byte_size=path_to_train.stat().st_size
     token_count=byte_size//2
     if token_count==0:
-        print(f"{path_to_train} is empty (0 tokens).\nEither add your desired txt file data or download a couple of papers from download_arxiv_text.py.")
+        print(f"{path_to_train} is empty (0 tokens).\nEither add your desired txt file data or download a couple of papers from download_arxiv_text.py and run the tokenizer.")
         sys.exit(1)
     return token_count
     

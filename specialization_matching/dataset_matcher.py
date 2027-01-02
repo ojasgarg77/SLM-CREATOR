@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import sys
+import special_tokens
 
 DATASET_CHOICES={
     "1":"AR5IV",

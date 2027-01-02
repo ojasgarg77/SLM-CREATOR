@@ -64,9 +64,11 @@ def dataset_view(cat,d):
             print(f"Status: {status}")
             status=""
 
-        cmd=input("[o] open  [c] id  [u] url  [d] cli  [b] back > ").strip().lower()
+        cmd=input("[s] select  [o] open  [c] id  [u] url  [d] cli  [b] back > ").strip().lower()
+        if cmd=="s":
+            return ds_id
         if cmd in ("b",""):
-            return
+            return None
         if cmd=="q":
             sys.exit(0)
 
@@ -96,6 +98,7 @@ FILTERS (Main Menu):
 
 NAVIGATION & ACTIONS:
   • <#>       : Open category or inspect dataset by number
+  • s         : Select dataset and return ID to downloader
   • o         : Open dataset page in web browser
   • c         : Copy dataset ID (in Dataset view)
   • u         : Copy dataset URL
@@ -120,18 +123,17 @@ def category_view(cat,items):
         raw=input("<#> inspect | b back | q quit > ").strip().lower()
 
         if raw in ("b",""):
-            return
+            return None
         if raw in ("q","quit","exit"):
             sys.exit(0)
 
         if raw.isdigit() and 1<=int(raw)<=len(items):
-            dataset_view(cat,items[int(raw)-1])
+            picked=dataset_view(cat,items[int(raw)-1])
+            if picked:
+                return picked
 
-def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("-f","--file",type=Path,default=DEFAULT_JSON)
-    args=p.parse_args()
-    data=json.loads(args.file.read_text(encoding="utf-8"))
+def main(json_file=DEFAULT_JSON):
+    data=json.loads(Path(json_file).read_text(encoding="utf-8"))
     term,status="",""
 
     while True:
@@ -164,7 +166,7 @@ def main():
         low=raw.lower()
 
         if low in ("q","quit","exit"):
-            break
+            return None
         if low in ("h","help","?"):
             help_view()
         elif low in ("c","clear"):
@@ -175,9 +177,39 @@ def main():
 
         elif raw.isdigit() and 1<=int(raw)<=len(visible):
             cat,items=visible[int(raw)-1]
-            category_view(cat,items)
+            picked=category_view(cat,items)
+            if picked:
+                return picked
         else:
             status=f"Unknown: '{raw}'"
 
+def download_picked(repo_id):
+    from hf_downloader import DEFAULT_OUT,download_files_from_hf,parse_amount
+
+    print(f"\nSelected: {repo_id}")
+    amount=input("How much data? (e.g. 5000, 250MB, 2GB, all) [all] > ").strip() or "all"
+
+    config_name=None
+    mode,_=parse_amount(amount)
+
+    if mode=="rows":
+        try:
+            from datasets import get_dataset_config_names
+            cfgs=get_dataset_config_names(repo_id)
+            if cfgs:
+                config_name=input(f"Config ({', '.join(cfgs)}) [{cfgs[0]}] > ").strip() or cfgs[0]
+        except Exception:
+            pass
+
+    out_dir=DEFAULT_OUT/repo_id.replace("/","__")
+    manifest=download_files_from_hf(repo_id=repo_id,out_dir=out_dir,amount_raw=amount,config_name=config_name)
+    print(json.dumps(manifest,indent=2))
+    return manifest
+
 if __name__=="__main__":
-    main()
+    p=argparse.ArgumentParser()
+    p.add_argument("-f","--file",type=Path,default=DEFAULT_JSON)
+    args=p.parse_args()
+    picked=main(args.file)
+    if picked:
+        download_picked(picked)

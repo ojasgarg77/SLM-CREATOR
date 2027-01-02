@@ -3,6 +3,8 @@ use regex::{Regex};
 use indexmap::IndexMap;
 use rayon::prelude::*;
 
+mod python_receiver;
+
 const NET_MERGES:u16=8952;
 //NET_MERGES can never exceed 65,278 because u16 limits us to 65,536 total IDs.
 
@@ -27,6 +29,10 @@ fn get_special_id(token: &str)->Option<u16>{
 }
 
 fn main(){
+
+    // let SPECIAL_TOKENS=python_receiver::read_python_file();
+    // let FIRST_MERGE_ID:u16=256+SPECIAL_TOKENS.len() as u16;
+
     let (dataset_contents,test_contents)=create_dataset();
     let mut retrained=false;
     if !Path::new("merges.bin").exists(){
